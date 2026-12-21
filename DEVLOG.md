@@ -134,3 +134,16 @@ Having looked at the held-out failures, that split is now **burned**: from here 
 of the tuning data. A fresh held-out set (32 questions) was written by a separate agent that only read
 the help-center articles - never the code, the dev questions or any results - and it is scored once, at
 the very end (`heldout2`).
+
+## Iteration 4 - answer-relevance gate (failed, reverted)
+
+Idea: after picking the passage, require that the passage itself (plus its article title and heading)
+covers enough of the question's idf mass, to catch "confident answer from a neighbouring topic".
+On the tuning data (dev + retired heldout_v1) the signal does not separate right from wrong answers:
+correct answers sit as low as 0.05 (customers say "customs", the article says "duties"), wrong ones as
+high as 0.25. Any threshold that removes the wrong answers removes as many right ones. Reverted.
+
+Conclusion for the offline mode: lexical/bi-encoder signals cannot tell "on topic" from "answers the
+question" reliably. That judgement is what the LLM mode adds (the model returns `answerable: false`,
+and its citations and numbers are then verified). The offline mode stays as the deterministic,
+key-free baseline and the thing the security eval runs against.
