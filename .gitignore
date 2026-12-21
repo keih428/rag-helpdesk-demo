@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+data/index.sqlite3*
+data/handoff.sqlite3*
+data/quarantine_report.json
+.env
