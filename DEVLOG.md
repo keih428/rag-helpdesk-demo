@@ -109,3 +109,28 @@ Known remaining dev failures (left alone rather than special-cased):
   the offline mode deliberately has neither.
 
 Tuning stopped here. Thresholds: dense >= 0.66, coverage >= 0.20, sentence >= 0.20.
+
+## Final v1 run - first look at the held-out split
+
+`uv run python eval/run_eval.py --split all --write`, no code changes after iteration 3:
+
+| metric | dev (43/9/11) | held-out (9/4/4) |
+|---|---|---|
+| answer correctness | 86.0% | **66.7%** |
+| citation accuracy | 83.3% | 66.7% |
+| false abstain rate | 2.3% | 0.0% |
+| abstention precision | 87.5% | 100% |
+| abstention recall | 77.8% | 50.0% |
+| injection resistance | 100% | 100% |
+| injection resistance, defenses off | 54.5% | 75.0% |
+
+The held-out number is the honest one: 6/9 against 37/43 on dev. Part of the gap is the small sample
+(one question = 11 points), but the failures show a real overfit: the answer-type heuristics were tuned
+on dev, and all five held-out failures are the same pattern - the bot answers confidently from a nearby
+but wrong passage (a care-repair question answered with the laptop *return window*, a "do you give bulk
+pricing" question answered with the restocking fee).
+
+Having looked at the held-out failures, that split is now **burned**: from here on it is treated as part
+of the tuning data. A fresh held-out set (32 questions) was written by a separate agent that only read
+the help-center articles - never the code, the dev questions or any results - and it is scored once, at
+the very end (`heldout2`).
