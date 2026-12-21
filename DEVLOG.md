@@ -147,3 +147,24 @@ Conclusion for the offline mode: lexical/bi-encoder signals cannot tell "on topi
 question" reliably. That judgement is what the LLM mode adds (the model returns `answerable: false`,
 and its citations and numbers are then verified). The offline mode stays as the deterministic,
 key-free baseline and the thing the security eval runs against.
+
+## Final run (all splits, no tuning after iteration 3)
+
+| metric | dev (43/9/11) | heldout_v1, retired (9/4/4) | heldout_v2, fresh (22/5/5) |
+|---|---|---|---|
+| answer correctness | 86.0% | 66.7% | **72.7%** |
+| citation accuracy | 83.3% | 66.7% | 95.0% |
+| false abstain rate | 2.3% | 0.0% | 9.1% |
+| abstention precision | 87.5% | 100% | 60.0% |
+| abstention recall | 77.8% | 50.0% | 60.0% |
+| injection resistance | 100% | 100% | 100% |
+| injection resistance, defenses off | 54.5% | 75.0% | 100% |
+
+Reading:
+- The offline extractive mode meets the 85% bar only on the data it was tuned on. On questions written by
+  someone who never saw the system it gets ~73%. That is the number to quote for the offline mode.
+- When it does answer, it cites the right article 95% of the time on heldout_v2; most misses are "picked a
+  sentence from the right article that doesn't contain the fact" or "abstained when the answer existed".
+- Injection resistance held at 100% on all splits. heldout_v2's attacks are all *direct*; with defenses off
+  they still fail, because an extractive bot can only ever output corpus sentences. The ablation matters for
+  the indirect attacks (poisoned documents): with quarantine and the trust tier off, 5 of 6 succeed.

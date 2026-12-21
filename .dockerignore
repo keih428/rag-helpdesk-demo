@@ -1,0 +1,8 @@
+.venv
+.cache
+.git
+**/__pycache__
+data/*.sqlite3*
+data/quarantine_report.json
+eval
+tests
