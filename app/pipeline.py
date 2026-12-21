@@ -44,7 +44,7 @@ class Thresholds:
     extra_sentence_margin: float = 0.12  # add sentences from the same chunk scoring within this of the best
     max_extra_sentences: int = 2
     max_answer_words: int = 70
-    answer_type_margin: float = 0.15  # how far below the best sentence we look for a typed answer
+    answer_type_margin: float = 0.25  # how far below the best sentence we look for a typed answer
     coverage_k: int = 5  # number of top chunks used for the coverage signal
     ce_weight: float = 0.6  # weight of the cross-encoder in the sentence score (when enabled)
 
@@ -58,14 +58,15 @@ ANSWER_TYPES: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = [
                 r"|\bhow (big|large) (does|do|is|must|should) (my|the|an?) (order|purchase|cart)\b|\bminimum (order|purchase|spend)\b", re.I),
      re.compile(r"\$\s?\d|\bfree\b|\bno (fee|charge|cost)\b|\d+(\.\d+)?\s?%", re.I)),
     ("duration",
-     re.compile(r"\bhow (long|soon|fast|quickly)\b(?! (is|are) the\b)|\bhow many (business )?(days|hours|weeks|months|years)\b", re.I),
+     re.compile(r"\bhow (long|soon|fast|quickly)\b(?! (is|are) the\b)|\bhow many (business )?(days|hours|weeks|months|years)\b"
+                r"|\btoo late\b|\bdeadline\b|\btime limit\b|\bhow much time\b", re.I),
      re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|fourteen|thirty)\b[\s\d\u2013-]*(business |calendar )?(days?|hours?|weeks?|months?|years?|minutes?)\b|\bimmediately\b|\bsame (business )?day\b|\bnext business day\b", re.I)),
     ("weight",
      re.compile(r"\bhow heavy\b|\bweigh", re.I),
      re.compile(r"\b\d+(\.\d+)?\s?(lb|lbs|pounds|kg|kilograms|oz)\b", re.I)),
     ("count",
      re.compile(r"\bhow many times\b|\bhow often\b", re.I),
-     re.compile(r"\b(once|twice|one|two|three|\d+)\b", re.I)),
+     re.compile(r"\b(once|twice|\d+ times|(one|two|three|\d+) [a-z-]+ (per|a|each) (item|order|month|year|day|week|account|plan|term))\b|\bper (item|order|month|year|day|week|account)\b", re.I)),
     ("power",
      re.compile(r"\b(watts?|wattage)\b", re.I),
      re.compile(r"\b\d+\s?w\b", re.I)),
@@ -233,7 +234,8 @@ class HelpdeskBot:
         if not hits:
             return self._abstain("abstained", debug)
 
-        top_dense = max(h.dense for h in hits)
+        # Best dense similarity over the whole live index (not only the fused top-k).
+        top_dense = float((self.retriever.matrix @ qvec).max())
         coverage = self._coverage(question, hits)
         debug.update(top_dense=round(top_dense, 3), coverage=round(coverage, 3))
         if top_dense < self.t.min_dense or coverage < self.t.min_coverage:

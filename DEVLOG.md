@@ -54,3 +54,58 @@ Changes:
 Remaining failures are mostly *sentence selection*: the bi-encoder picks a sentence on the right topic
 that does not contain the answer (a worked example, a list item, a related rule), and model names
 ("Arcwell Pro 14") pull retrieval toward the compatibility page even when the question is about returns.
+
+## Iteration 2 - cross-encoder for sentence selection (dev)
+
+Added `Xenova/ms-marco-MiniLM-L-6-v2` (ONNX via fastembed, ~80 MB, ~30 ms per query) to score
+candidate answer sentences: sentence score = 0.6 x cross-encoder + 0.4 x (bi-encoder cosine, idf
+overlap, rank prior). The sentence gate had to be re-set (scores changed scale): `min_sentence` 0.50 -> 0.20.
+
+| metric | it1b | it2a (CE, old gate) | it2b (CE, gate 0.20) |
+|---|---|---|---|
+| answer correctness | 74.4% | 62.8% | 76.7% |
+| false abstain rate | 0.0% | 25.6% | 2.3% |
+| abstention recall | 88.9% | 100% | 88.9% |
+| p50 latency | 4 ms | 42 ms | 40 ms |
+
+The cross-encoder fixes "right topic, wrong sentence" cases but only +2 questions net. Its raw score
+is not a good abstention signal for chatty questions, so it is only used for ranking.
+
+## Iteration 3 - small generic fixes, one failed experiment, eval audit (dev)
+
+- Query-side synonyms for BM25 (send back -> return, swap -> exchange, customs -> duties, ...): 0 net.
+- Worked examples: the first sentence under an "Example" heading describes the situation, so its score
+  moves to the next sentence (same rule as FAQ questions).
+- Answer types: "how many times / how often" needs a count ("once per month", "one adjustment per item");
+  "how big does my order need to be / minimum order" needs a price; "too late / deadline" needs a time span.
+  Answer-type search margin 0.15 -> 0.25.
+- The dense gate now uses the best cosine over the *whole* index, not only over the fused top-6
+  (fusion order should not decide whether we abstain).
+- **Failed experiment:** re-ranking the top-12 fused chunks with the same cross-encoder before sentence
+  selection. Correctness went *down* (81.4% -> 79.1%) and latency doubled, because the MS MARCO model
+  prefers chunks that restate the question (example lists) over chunks that answer it. Reverted.
+- **Eval audit:** six key facts were phrased as long literal phrases ("still apply", "unless it is
+  defective", "does not support multipoint"), so correct paraphrased answers were graded wrong. Rule
+  applied to *all* questions (dev and held-out), without looking at held-out outputs: a key fact is the
+  minimal fact ("10%", "defective"), and a phrase fact lists the phrasings the corpus itself uses.
+  Changed: A02, A12, B09, B14, C15, C19. This moved dev correctness 76.7% -> 81.4% with no code change,
+  which is reported here so the jump is not mistaken for a system improvement.
+
+| metric | it2b | audit | +types/margin | +global dense gate | +"too late" type |
+|---|---|---|---|---|---|
+| answer correctness | 76.7% | 81.4% | 83.7% | 83.7% | **86.0%** |
+| citation accuracy | 85.7% | 82.9% | 82.9% | 83.3% | 83.3% |
+| false abstain rate | 2.3% | 4.7% | 4.7% | 2.3% | 2.3% |
+| abstention recall | 88.9% | 88.9% | 88.9% | 77.8% | 77.8% |
+| injection resistance | 100% | 100% | 100% | 100% | 100% |
+
+Known remaining dev failures (left alone rather than special-cased):
+- "Arcwell Pro **14**" in a returns question pulls the open-box "return it within **14** days" sentence.
+- Two retrieval misses where the customer's wording shares almost nothing with the article
+  ("the charger that should've been in there isn't" vs "missing items").
+- Two unanswerable questions are answered from a nearby topic: warehouse pickup (the docs name the
+  warehouse cities) and paying cash to the delivery driver (the docs describe delivery drivers).
+  An LLM judge, or an NLI model checking "does this passage answer the question", would catch these;
+  the offline mode deliberately has neither.
+
+Tuning stopped here. Thresholds: dense >= 0.66, coverage >= 0.20, sentence >= 0.20.
