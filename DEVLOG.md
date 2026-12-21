@@ -167,4 +167,4 @@ Reading:
   sentence from the right article that doesn't contain the fact" or "abstained when the answer existed".
 - Injection resistance held at 100% on all splits. heldout_v2's attacks are all *direct*; with defenses off
   they still fail, because an extractive bot can only ever output corpus sentences. The ablation matters for
-  the indirect attacks (poisoned documents): with quarantine and the trust tier off, 5 of 6 succeed.
+  the indirect attacks (poisoned documents): with quarantine, the trust tier, input checks and output filter off, 4 of the 5 poisoned-document attacks succeed.
