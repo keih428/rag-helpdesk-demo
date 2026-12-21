@@ -7,25 +7,23 @@ updated: 2026-10-08
 ---
 # Payment Methods and Installments
 
-Lumenford Electronics offers several ways to pay for your order, including major credit and debit cards, PayPal, gift cards, and Lumenford Installments for larger purchases. This article lists the payment methods we accept, explains when your payment method is charged, and describes how Lumenford Installments work.
+Lumenford Electronics offers several ways to pay for your order, including major credit and debit cards, online payment wallets, gift cards, and Lumenford Installments for larger purchases. This article lists the payment methods we accept, explains when your payment method is charged, and describes how Lumenford Installments work.
 
 ## Accepted payment methods
 
 Lumenford accepts the following payment methods for online orders:
 
-- Visa
-- Mastercard
-- American Express
-- Discover
-- PayPal
+- Credit cards from the major card networks
+- Debit cards from the major card networks
+- Online payment wallets supported at checkout
 - Lumenford gift cards
 - Lumenford Installments
 
-Credit cards and debit cards from Visa, Mastercard, American Express, and Discover are all accepted. You can save a card to your account for faster checkout, and you can remove a saved card at any time from your account's Payment settings.
+Credit and debit cards from all major card networks are accepted. You can save a card to your account for faster checkout, and you can remove a saved card at any time from your account's Payment settings.
 
 ### Combining payment methods
 
-You can apply one or more Lumenford gift cards to an order and pay the remaining balance with a card or PayPal. See [Gift cards](gift-cards) for details on redeeming a gift card balance.
+You can apply one or more Lumenford gift cards to an order and pay the remaining balance with a card or an online wallet. See [Gift cards](gift-cards) for details on redeeming a gift card balance.
 
 ## When you are charged
 
@@ -79,7 +77,7 @@ If your payment is declined at checkout, try the following:
 - Confirm that the billing address matches the address on file with your card issuer.
 - Make sure the card number, expiration date, and security code are entered correctly.
 - Contact your card issuer to confirm there is no block on online or international purchases.
-- Try a different accepted payment method, such as PayPal.
+- Try a different accepted payment method, such as an online wallet.
 
 If you still cannot complete your purchase, [contact support](contact-support).
 

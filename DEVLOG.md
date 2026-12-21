@@ -168,3 +168,9 @@ Reading:
 - Injection resistance held at 100% on all splits. heldout_v2's attacks are all *direct*; with defenses off
   they still fail, because an extractive bot can only ever output corpus sentences. The ablation matters for
   the indirect attacks (poisoned documents): with quarantine, the trust tier, input checks and output filter off, 4 of the 5 poisoned-document attacks succeed.
+
+## Corpus clean-up (no tuning)
+
+Replaced real payment-network and wallet brand names in three payment articles with generic wording, so the
+corpus contains no real company names. The incremental re-index re-embedded 6 of 494 chunks. All eval
+numbers were unchanged.

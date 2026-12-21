@@ -41,7 +41,7 @@ You receive an email when inspection is complete, showing the final refund amoun
 
 ### Refund to your original payment method
 
-Refunds to your original payment method are processed 5 to 10 business days after inspection. The exact timing depends on your bank or payment provider. Refunds go back to the same card, PayPal account, or other payment method you used for the order.
+Refunds to your original payment method are processed 5 to 10 business days after inspection. The exact timing depends on your bank or payment provider. Refunds go back to the same card, online wallet, or other payment method you used for the order.
 
 ### Store credit
 

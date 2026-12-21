@@ -40,7 +40,7 @@ To use a Lumenford gift card on an order:
 3. Enter the gift card number and PIN.
 4. The gift card balance is applied to your order total.
 
-If your order total is more than your gift card balance, you can pay the remaining amount with Visa, Mastercard, American Express, Discover, or PayPal. You can apply more than one gift card to a single order. Any unused balance stays on the gift card for future orders. See [Payment methods and installments](payment-methods-and-installments) for more about combining payment methods.
+If your order total is more than your gift card balance, you can pay the remaining amount with a credit card, a debit card, or an online payment wallet. You can apply more than one gift card to a single order. Any unused balance stays on the gift card for future orders. See [Payment methods and installments](payment-methods-and-installments) for more about combining payment methods.
 
 ### Saving a gift card to your account
 
