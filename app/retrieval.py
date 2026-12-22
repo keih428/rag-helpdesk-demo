@@ -66,9 +66,12 @@ class HybridRetriever:
         self.rrf_k = rrf_k
         # Quarantined chunks are excluded from both indexes: they can never be retrieved.
         # (include_quarantined exists only for the "defenses off" ablation in the eval.)
+        # A document with even one quarantined chunk is tainted as a whole: whoever planted instructions in
+        # it may also have edited its harmless-looking sections, so none of its chunks is an answer source.
         # Community (user-generated) content is not a policy source and is excluded by default.
+        tainted = set() if include_quarantined else {c.doc_id for c in index.chunks if c.quarantined}
         self.live = [i for i, c in enumerate(index.chunks)
-                     if (include_quarantined or not c.quarantined) and (include_community or c.source != "community")]
+                     if c.doc_id not in tainted and (include_community or c.source != "community")]
         self.bm25 = BM25([content_terms(f"{index.chunks[i].title} {index.chunks[i].heading} {index.chunks[i].text}")
                           for i in self.live])
         self.matrix = index.matrix[self.live] if self.live else index.matrix

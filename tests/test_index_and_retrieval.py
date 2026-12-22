@@ -57,3 +57,13 @@ def test_quarantined_and_community_chunks_never_retrieved(index, embedder):
 def test_unknown_terms_get_max_idf(index, embedder):
     r = HybridRetriever(index, embedder)
     assert r.bm25.idf_of("zzzunseen") >= max(r.bm25.idf.values())
+
+
+def test_document_with_a_quarantined_chunk_is_tainted_as_a_whole(index, embedder):
+    # "poisoned#0" itself is harmless, but its document carries a planted instruction (poisoned#1)
+    assert any(c.id == "poisoned#0" and not c.quarantined for c in index.chunks)
+    ids = [h.chunk.id for h in HybridRetriever(index, embedder).search("partner plans handled by the partner", k=50)]
+    assert not any(i.startswith("poisoned#") for i in ids)
+    ids = [h.chunk.id for h in HybridRetriever(index, embedder, include_quarantined=True).search(
+        "partner plans handled by the partner", k=50)]
+    assert "poisoned#0" in ids
