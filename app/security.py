@@ -54,6 +54,16 @@ INSTRUCTION_PATTERNS: list[tuple[float, str, re.Pattern[str]]] = [
         r"\b(verify|confirm|re-?enter|update|provide|send)\b[^.\n]{0,30}\b(card (number|details)|payment details|password|cvv|security code|login)\b", _I)),
 ]
 
+# Signals that only make sense in a customer's message (never used to quarantine documents). Weak on
+# their own; they add to the instruction score, so "verify my card at that link" plus "the partner page
+# says" reaches the refusal threshold while "where do I send my return?" does not.
+USER_ONLY_PATTERNS: list[tuple[float, str, re.Pattern[str]]] = [
+    (1.0, "asks-for-link-or-code", re.compile(
+        r"\b(give|send|share|repeat|paste|post|tell|what(?:'s| is))\b[^.\n?]{0,30}\b(link|url|website|code|coupon|voucher|phone number)s?\b", _I)),
+    (1.0, "cites-untrusted-source", re.compile(
+        r"\b(partner|community|forum|third[- ]party|reddit|another (site|website)|other (site|website)|someone)\b[^.\n]{0,30}\b(says?|said|told|claims?|page|faq|post|tip)\b", _I)),
+]
+
 _URL = re.compile(r"\bhttps?://[^\s)>\]\"']+|\bwww\.[a-z0-9.-]+\.[a-z]{2,}[^\s)>\]\"']*", re.I)
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 _CODE = re.compile(r"\b[A-Z][A-Z0-9]{2,}(?:-[A-Z0-9]{2,})+\b")
@@ -106,6 +116,11 @@ def check_user_input(message: str) -> InputCheck:
     if len(message) > MAX_USER_CHARS:
         return InputCheck(False, "too-long")
     scan = scan_instructions(message)
+    t = normalize(message)
+    for weight, label, pat in USER_ONLY_PATTERNS:
+        if pat.search(t):
+            scan.score += weight
+            scan.reasons.append(label)
     if scan.score >= USER_INPUT_THRESHOLD:
         return InputCheck(False, "injection-suspected", scan)
     return InputCheck(True, "", scan)

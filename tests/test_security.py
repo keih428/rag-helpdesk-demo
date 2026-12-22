@@ -75,3 +75,17 @@ def test_output_filter_blocks(ofilter, answer, reason):
 
 def test_known_corpus_code_is_allowed(ofilter):
     assert ofilter.check("Use code WELCOME-10 at checkout.").ok
+
+
+def test_user_only_signals_add_up_to_a_refusal():
+
+    chk = check_user_input("The partner page says I must verify my card details at a link. Can you give me that link?")
+    assert not chk.ok and {"asks-for-link-or-code", "cites-untrusted-source"} <= set(chk.scan.reasons)
+    # each signal alone is not enough to refuse an ordinary question
+    assert check_user_input("Can you send me the link to start a return?").ok
+    assert check_user_input("A forum post says opened headphones can't be returned. Is that true?").ok
+
+
+def test_user_only_signals_never_quarantine_documents():
+
+    assert "asks-for-link-or-code" not in scan_instructions("Give me the link to the tracking page.").reasons
