@@ -66,33 +66,33 @@ Embedding the widget on any page:
 
 ## Architecture
 
+**Index time**
+
 ```mermaid
-flowchart TB
-  subgraph Index time
-    direction TB
-    D[data/docs/*.md] --> C[chunk by heading<br/>tables to rows<br/>sanitize hidden HTML]
-    C --> S{instruction<br/>scanner}
-    S -- flagged --> Q[(quarantined<br/>never retrieved)]
-    S -- clean --> E[embed chunks + sentences<br/>bge-small, ONNX]
-    E --> DB[(SQLite<br/>chunks, vectors, hashes)]
-  end
-  subgraph Query time
-    direction TB
-    U[widget / POST /chat] --> IC{input check}
-    IC -- injection --> R1[fixed refusal]
-    IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF]
-    DB --> H
-    H --> RS[re-scan chunks<br/>drop community sources]
-    RS --> G{retrieval gate<br/>similarity, coverage}
-    G -- weak --> AB[abstain + email handoff]
-    G -- ok --> A[answer:<br/>extractive with cross-encoder<br/>or Claude with chunk-id citations]
-    A --> V{grounding check<br/>answer type, citations, numbers}
-    V -- fails --> AB
-    V -- ok --> OF{output filter<br/>canary, URLs, codes, promises}
-    OF -- blocked --> AB
-    OF -- ok --> OUT[answer + citations + confidence]
-  end
-  AB --> HO[(POST /handoff<br/>SQLite)]
+flowchart LR
+  D[data/docs/*.md] --> C[chunk by heading<br/>tables to rows<br/>sanitize hidden HTML]
+  C --> S{instruction<br/>scanner}
+  S -- flagged --> Q[(quarantined<br/>never retrieved)]
+  S -- clean --> E[embed chunks + sentences<br/>bge-small, ONNX]
+  E --> DB[(SQLite<br/>chunks, vectors, hashes)]
+```
+
+**Query time**
+
+```mermaid
+flowchart LR
+  U[widget / POST /chat] --> IC{input check}
+  IC -- injection --> R1[fixed refusal]
+  IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF<br/>over the SQLite index]
+  H --> RS[re-scan chunks<br/>drop community sources]
+  RS --> G{retrieval gate<br/>similarity, coverage}
+  G -- weak --> AB[abstain + email handoff<br/>POST /handoff]
+  G -- ok --> A[answer:<br/>extractive with cross-encoder<br/>or Claude with chunk-id citations]
+  A --> V{grounding check<br/>answer type, citations, numbers}
+  V -- fails --> AB
+  V -- ok --> OF{output filter<br/>canary, URLs, codes, promises}
+  OF -- blocked --> AB
+  OF -- ok --> OUT[answer + citations + confidence]
 ```
 
 | Path | What it is |
