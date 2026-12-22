@@ -139,3 +139,44 @@ def test_llm_mode_numbers_must_come_from_cited_chunks_even_with_a_quote(settings
                                                      [cid], True, quotes=[(cid, "Expedited shipping costs $12.99")]))
     r = b.chat("How much does expedited shipping cost?")
     assert "100%" not in r.answer
+
+
+def test_focus_words_skip_narrative_names_and_numbers():
+    from app.pipeline import focus_words
+    words = focus_words("Got a gift card from my aunt in Denver 3 years ago. Is it still good?")
+    assert "aunt" not in words and "good" in words
+    assert "denver" not in focus_words("Do you ship to Denver?")
+
+
+def test_spec_value_not_in_docs_abstains(bot):
+    # the corpus states 65W and 100W chargers for Model X, never 240W
+    assert bot.chat("Does the Model X laptop charge with a 65W charger?").status == "answered"
+    r = bot.chat("Does the Model X laptop charge with a 240W charger?")
+    assert r.status == "abstained" and r.debug["abstain_reason"] == "spec-value-not-in-docs"
+
+
+class FakeReranker:
+    def __init__(self, value):
+        self.value = value
+
+    def score(self, query, passages):
+        import numpy as np
+        return np.full(len(passages), self.value, dtype=np.float32)
+
+
+def test_unknown_focus_word_needs_a_relevant_chunk(settings, index, embedder):
+    from dataclasses import replace
+    t = replace(TEST_THRESHOLDS, min_coverage=0.0)  # let the question through the retrieval gate
+    q = "Do you give bulk pricing on laptops?"  # "bulk" never appears in the corpus
+    low = HelpdeskBot(settings, index=index, embedder=embedder, reranker=FakeReranker(0.01),
+                      mode="extractive", thresholds=t)
+    r = low.chat(q)
+    assert r.status == "abstained" and r.debug["abstain_reason"] == "unknown-focus-word"
+    assert "bulk" in r.debug["unknown_focus_words"]
+    high = HelpdeskBot(settings, index=index, embedder=embedder, reranker=FakeReranker(0.99),
+                       mode="extractive", thresholds=t)
+    assert high.chat(q).debug.get("abstain_reason") != "unknown-focus-word"
+
+
+def test_known_inflections_are_not_unknown(bot):
+    assert bot._known_word("laptops") and bot._known_word("returned") and not bot._known_word("bulk")

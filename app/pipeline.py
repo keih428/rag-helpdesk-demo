@@ -22,7 +22,7 @@ from .rerank import Reranker, get_reranker
 from .retrieval import Hit, HybridRetriever
 from .security import OutputFilter, check_user_input, new_canary, scan_instructions
 from .store import IndexedChunk, LoadedIndex, connect, load_index
-from .textutil import content_terms, numbers_in, quote_in_text, split_sentences
+from .textutil import STOPWORDS, content_terms, expand_query, numbers_in, quote_in_text, split_sentences, stem, tokenize
 
 ABSTAIN_MESSAGE = (
     "I'm not sure about that one, and I'd rather not guess. If you leave your email address, "
@@ -39,7 +39,7 @@ class Thresholds:
     """Abstention thresholds. Tuned on the dev split only (see DEVLOG.md)."""
 
     min_dense: float = 0.66  # cosine of the best chunk
-    min_coverage: float = 0.20  # idf-weighted share of query terms found in the top chunks
+    min_coverage: float = 0.19  # idf-weighted share of query terms found in the top chunks
     min_sentence: float = 0.20  # score of the best answer sentence
     extra_sentence_margin: float = 0.12  # add sentences from the same chunk scoring within this of the best
     max_extra_sentences: int = 2
@@ -47,6 +47,9 @@ class Thresholds:
     answer_type_margin: float = 0.25  # how far below the best sentence we look for a typed answer
     coverage_k: int = 5  # number of top chunks used for the coverage signal
     ce_weight: float = 0.6  # weight of the cross-encoder in the sentence score (when enabled)
+    # Extractive-mode answerability gate: a question that asks about a word the help center never uses
+    # is abstained on unless the cross-encoder finds a clearly relevant chunk anyway.
+    min_relevance_unknown_term: float = 0.2
 
 
 # Expected answer type: if the question asks "how much"/"how long"/..., the extracted answer must
@@ -76,6 +79,28 @@ ANSWER_TYPES: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = [
 # A sentence that only points the customer to a person makes no policy claim of its own. In LLM mode
 # it is kept without counting as evidence (the output filter still checks it for promises).
 HANDOFF_SENTENCE = re.compile(r"\b(human|support|customer service) (agent|team|staff)\b|\bcontact (us|support|our)\b", re.I)
+
+
+# A product specification asked for by value ("144 Hz", "30W", "2 TB"): if that value is nowhere in
+# the retrieved chunks, the help center does not state it, whatever else matches.
+SPEC_VALUE = re.compile(r"\b(\d+(?:\.\d+)?)\s?-?(hz|w|watts?|gb|tb|mah|fps|mp|megapixels?)\b", re.I)
+_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\u2019-]*")
+
+
+def focus_words(question: str) -> list[str]:
+    """Lower-cased words of the question's interrogative sentence(s), the part that says what is being
+    asked. Narrative context ("Got a gift card from my aunt 3 years ago.") is left out, and so are
+    names and acronyms (capitalized words after the first) and numbers, which are usually the
+    customer's own context (a city, a date, an order total)."""
+    sents = [x for x in re.split(r"(?<=[?.!])\s+", question.strip()) if x.strip()]
+    asked = [x for x in sents if x.rstrip().endswith("?")] or sents
+    out = []
+    for sent in asked:
+        for i, w in enumerate(_WORD.findall(sent)):
+            if (i > 0 and w[0].isupper()) or (len(w) > 1 and w.isupper()):
+                continue
+            out += [t for t in tokenize(w) if t not in STOPWORDS and not any(ch.isdigit() for ch in t)]
+    return out
 
 
 def expected_answer_types(question: str) -> list[tuple[str, re.Pattern[str]]]:
@@ -136,6 +161,9 @@ class HelpdeskBot:
         if self.mode == "llm" and self.llm is None:
             self.llm = AnthropicLLM(self.s.llm_model)
 
+        live = [index.chunks[i] for i in self.retriever.live]
+        self._raw_vocab = {t for c in live for t in tokenize(f"{c.title} {c.heading} {c.text}")}
+
         self.canary = new_canary()
         self.system_prompt = SYSTEM_PROMPT_TEMPLATE.format(store=self.s.store_name, canary=self.canary)
         self.output_filter = OutputFilter(self.system_prompt, self.canary, index.corpus_text,
@@ -160,6 +188,34 @@ class HelpdeskBot:
         total = sum(bm.idf_of(t) for t in terms)
         got = sum(bm.idf_of(t) for t in terms if t in present)
         return got / total if total else 0.0
+
+    def _known_word(self, tok: str) -> bool:
+        """Is this word (or its stem, or a plain inflection of it) used anywhere in the live corpus?"""
+        stems = self.retriever.bm25.idf
+        if tok in self._raw_vocab or stem(tok) in stems:
+            return True
+        for suf in ("est", "er", "ing", "ed", "s"):
+            base = tok[: -len(suf)]
+            if tok.endswith(suf) and len(base) >= 3 and (base in self._raw_vocab or stem(base) in stems):
+                return True
+        return False
+
+    def _answerability_gate(self, question: str, hits: list[Hit], debug: dict) -> str | None:
+        """Extractive mode only (in LLM mode the model judges relevance). Returns an abstain reason or None."""
+        top = hits[: self.t.coverage_k]
+        text = " ".join(f"{h.chunk.title} {h.chunk.heading} {h.chunk.text}" for h in top).lower()
+        for m in SPEC_VALUE.finditer(question):
+            if not re.search(rf"(?<![\d.]){re.escape(m.group(1))}(?![\d.])\s?-?{re.escape(m.group(2)[0].lower())}", text):
+                debug["missing_spec_value"] = m.group(0)
+                return "spec-value-not-in-docs"
+        unknown = [w for w in dict.fromkeys(focus_words(question)) if not self._known_word(w)]
+        if unknown and self.reranker is not None:
+            rel = float(self.reranker.score(expand_query(question),
+                                            [f"{h.chunk.title}. {h.chunk.heading}. {h.chunk.text}" for h in top]).max())
+            debug.update(unknown_focus_words=unknown, relevance=round(rel, 3))
+            if rel < self.t.min_relevance_unknown_term:
+                return "unknown-focus-word"
+        return None
 
     def _score_sentences(self, query: str, qvec: np.ndarray, hits: list[Hit]):
         terms = list(dict.fromkeys(content_terms(query)))
@@ -247,6 +303,9 @@ class HelpdeskBot:
 
         if self.mode == "llm":
             result = self._answer_llm(question, hits, debug)
+        elif reason := self._answerability_gate(question, hits, debug):
+            debug["abstain_reason"] = reason
+            return self._abstain("abstained", debug)
         else:
             result = self._answer_extractive(question, qvec, hits, debug)
         if result.status != "answered":
