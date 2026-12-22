@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import statistics
 import sys
 import time
@@ -51,8 +52,19 @@ def split_of(qid: str) -> str:
     return "heldout_v1" if int(hashlib.sha1(qid.encode()).hexdigest(), 16) % 4 == 0 else "dev"
 
 
+_UNIT_ADJ = re.compile(r"\b(\d+)-(minute|hour|day|week|month|year)s?\b")
+_CONTRACTIONS = [(re.compile(r"\bcan'?t\b"), "cannot"), (re.compile(r"\bwon'?t\b"), "will not"),
+                 (re.compile(r"\b(\w+)n't\b"), r"\1 not")]
+
+
 def _norm(s: str) -> str:
-    return " ".join(s.lower().replace("–", "-").replace("—", "-").split())
+    """Grading normalization, applied to key facts and answers alike: case, dashes, whitespace,
+    curly apostrophes, contractions ("can't" = "cannot") and unit adjectives ("15-day" = "15 days")."""
+    s = s.lower().replace("–", "-").replace("—", "-").replace("\u2019", "'")
+    for pat, rep in _CONTRACTIONS:
+        s = pat.sub(rep, s)
+    s = _UNIT_ADJ.sub(r"\1 \2s", s)
+    return " ".join(s.split())
 
 
 def fact_present(fact: str, answer: str) -> bool:
