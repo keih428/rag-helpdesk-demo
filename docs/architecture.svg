@@ -43,9 +43,9 @@ text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial
 <path class="e e-stop" d="M255 356 V405" marker-end="url(#a-stop)"/>
 <path class="e e-main" d="M320 318 H360" marker-end="url(#a-main)"/>
 <path class="e e-main" d="M530 318 H555" marker-end="url(#a-main)"/>
-<path class="e e-main" d="M725 318 H748" marker-end="url(#a-main)"/>
-<path class="e e-stop" d="M938 318 H953 Q965 318 965 330 V403" marker-end="url(#a-stop)"/>
-<path class="e e-wrap" d="M845 363 V454 Q845 466 833 466 H117 Q105 466 105 478 V540" marker-end="url(#a-wrap)"/>
+<path class="e e-main" d="M725 318 H738" marker-end="url(#a-main)"/>
+<path class="e e-stop" d="M950 318 Q965 318 965 333 V403" marker-end="url(#a-stop)"/>
+<path class="e e-wrap" d="M845 370 V454 Q845 466 833 466 H117 Q105 466 105 478 V540" marker-end="url(#a-wrap)"/>
 <path class="e e-main" d="M190 572 H255" marker-end="url(#a-main)"/>
 <path class="e e-main" d="M415 572 H485" marker-end="url(#a-main)"/>
 <path class="e e-main" d="M645 572 H715" marker-end="url(#a-main)"/>
@@ -54,7 +54,7 @@ text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial
 <rect class="n" x="20.0" y="78.0" width="130" height="44" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="85" y="100.0">data/docs/*.md</tspan></text>
 <rect class="n" x="185.0" y="68.0" width="170" height="64" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="270" y="85.0">chunk by heading</tspan><tspan x="270" y="100.0">tables to rows</tspan><tspan x="270" y="115.0">strip hidden HTML</tspan></text>
 <polygon class="n dia" points="470,58.0 545.0,100 470,142.0 395.0,100"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="470" y="92.5">instruction</tspan><tspan x="470" y="107.5">scanner</tspan></text>
-<path class="n" d="M590.0 40.0 A85.0 7 0 0 1 760.0 40.0 V76.0 A85.0 7 0 0 1 590.0 76.0 Z"/><path class="n-line" d="M590.0 40.0 A85.0 7 0 0 0 760.0 40.0"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="675" y="54.0">quarantined</tspan><tspan x="675" y="69.0">never retrieved</tspan></text>
+<path class="n" d="M590.0 40.0 A85.0 7 0 0 1 760.0 40.0 V76.0 A85.0 7 0 0 1 590.0 76.0 Z"/><path class="n-line" d="M590.0 40.0 A85.0 7 0 0 0 760.0 40.0"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="675" y="54.0">quarantined: whole</tspan><tspan x="675" y="69.0">document never retrieved</tspan></text>
 <rect class="n" x="590.0" y="118.0" width="170" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="675" y="134.5">embed chunks</tspan><tspan x="675" y="149.5">bge-small, ONNX</tspan></text>
 <path class="n" d="M820.0 124.0 A85.0 7 0 0 1 990.0 124.0 V160.0 A85.0 7 0 0 1 820.0 160.0 Z"/><path class="n-line" d="M820.0 124.0 A85.0 7 0 0 0 990.0 124.0"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="905" y="138.0">SQLite index</tspan><tspan x="905" y="153.0">chunks, vectors, hashes</tspan></text>
 <rect class="n" x="20.0" y="294.0" width="130" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="85" y="310.5">widget</tspan><tspan x="85" y="325.5">POST /chat</tspan></text>
@@ -62,7 +62,7 @@ text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial
 <rect class="n stop" x="190.0" y="405.0" width="130" height="40" rx="3"/><text class="t stop-t" text-anchor="middle" dominant-baseline="middle"><tspan x="255" y="425.0">fixed refusal</tspan></text>
 <rect class="n" x="360.0" y="294.0" width="170" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="445" y="310.5">hybrid retrieval</tspan><tspan x="445" y="325.5">BM25 + dense, RRF</tspan></text>
 <rect class="n" x="555.0" y="294.0" width="170" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="640" y="310.5">re-scan chunks</tspan><tspan x="640" y="325.5">drop community pages</tspan></text>
-<polygon class="n dia" points="845,273.0 938.0,318 845,363.0 752.0,318"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="845" y="310.5">retrieval gate</tspan><tspan x="845" y="325.5">similarity, coverage</tspan></text>
+<polygon class="n dia" points="845,266.0 950.0,318 845,370.0 740.0,318"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="845" y="303.0">retrieval gate</tspan><tspan x="845" y="318.0">similarity, coverage,</tspan><tspan x="845" y="333.0">focus words (offline)</tspan></text>
 <rect class="n stop" x="900.0" y="403.0" width="130" height="44" rx="3"/><text class="t stop-t" text-anchor="middle" dominant-baseline="middle"><tspan x="965" y="417.5">abstain +</tspan><tspan x="965" y="432.5">email handoff</tspan></text>
 <rect class="n" x="20.0" y="540.0" width="170" height="64" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="105" y="557.0">answer: extractive</tspan><tspan x="105" y="572.0">or Claude with</tspan><tspan x="105" y="587.0">chunk-id citations</tspan></text>
 <polygon class="n dia" points="335,530.0 415.0,572 335,614.0 255.0,572"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="335" y="564.5">grounding check</tspan><tspan x="335" y="579.5">citations, numbers</tspan></text>
@@ -79,8 +79,8 @@ text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial
 <text class="lab-stop" x="296" y="384" text-anchor="middle" dominant-baseline="middle">injection</text>
 <rect class="lab-bg" x="329.8" y="301" width="20.4" height="16"/>
 <text class="lab" x="340" y="310" text-anchor="middle" dominant-baseline="middle">ok</text>
-<rect class="lab-bg" x="938.6" y="297" width="32.8" height="16"/>
-<text class="lab-stop" x="955" y="306" text-anchor="middle" dominant-baseline="middle">weak</text>
+<rect class="lab-bg" x="958.6" y="331" width="32.8" height="16"/>
+<text class="lab-stop" x="975" y="340" text-anchor="middle" dominant-baseline="middle">weak</text>
 <rect class="lab-bg" x="427.5" y="449" width="85" height="16"/>
 <text class="lab-wrap" x="470" y="458" text-anchor="middle" dominant-baseline="middle">gate passed</text>
 <rect class="lab-bg" x="439.8" y="555" width="20.4" height="16"/>

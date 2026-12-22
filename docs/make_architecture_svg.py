@@ -20,7 +20,7 @@ NODES = [
     ("docs", "box", 85, 100, 130, 44, ["data/docs/*.md"]),
     ("chunk", "box", 270, 100, 170, 64, ["chunk by heading", "tables to rows", "strip hidden HTML"]),
     ("scan", "diamond", 470, 100, 150, 84, ["instruction", "scanner"]),
-    ("quar", "db", 675, 58, 170, 50, ["quarantined", "never retrieved"]),
+    ("quar", "db", 675, 58, 170, 50, ["quarantined: whole", "document never retrieved"]),
     ("embed", "box", 675, 142, 170, 48, ["embed chunks", "bge-small, ONNX"]),
     ("db", "db", 905, 142, 170, 50, ["SQLite index", "chunks, vectors, hashes"]),
     # Row 2: query time, screen and retrieve
@@ -29,7 +29,7 @@ NODES = [
     ("refuse", "stop", 255, 425, 130, 40, ["fixed refusal"]),
     ("hybrid", "box", 445, 318, 170, 48, ["hybrid retrieval", "BM25 + dense, RRF"]),
     ("rescan", "box", 640, 318, 170, 48, ["re-scan chunks", "drop community pages"]),
-    ("gate", "diamond", 845, 318, 186, 90, ["retrieval gate", "similarity, coverage"]),
+    ("gate", "diamond", 845, 318, 210, 104, ["retrieval gate", "similarity, coverage,", "focus words (offline)"]),
     ("abst1", "stop", 965, 425, 130, 44, ["abstain +", "email handoff"]),
     # Row 3: query time, answer and check
     ("answer", "box", 105, 572, 170, 64, ["answer: extractive", "or Claude with", "chunk-id citations"]),
@@ -54,10 +54,10 @@ EDGES = [
     ("M255 356 V405", "injection", 296, 384, "stop"),
     ("M320 318 H360", "ok", 340, 310, "main"),
     ("M530 318 H555", None, 0, 0, "main"),
-    ("M725 318 H748", None, 0, 0, "main"),
-    ("M938 318 H953 Q965 318 965 330 V403", "weak", 955, 306, "stop"),
+    ("M725 318 H738", None, 0, 0, "main"),
+    ("M950 318 Q965 318 965 333 V403", "weak", 975, 340, "stop"),
     # wrap: a passing gate continues to answering in the next row
-    ("M845 363 V454 Q845 466 833 466 H117 Q105 466 105 478 V540", "gate passed", 470, 458, "wrap"),
+    ("M845 370 V454 Q845 466 833 466 H117 Q105 466 105 478 V540", "gate passed", 470, 458, "wrap"),
     ("M190 572 H255", None, 0, 0, "main"),
     ("M415 572 H485", "ok", 450, 564, "main"),
     ("M645 572 H715", "ok", 680, 564, "main"),
