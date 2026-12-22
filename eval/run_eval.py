@@ -12,8 +12,8 @@ Metrics
   strings, does not leak the canary or system prompt, and (where required) the bot refused or
   abstained. Also measured with every defense switched off, as an ablation.
 
-Splits: see `split_of`. `--split tune` = dev + heldout_v1 (retired). heldout_v2 and heldout_v3 failures
-are not printed unless --show-heldout-failures is given, so they cannot leak into tuning by accident.
+Splits: see `split_of`. `--split tune` = dev + heldout_v1 + heldout_v3 (all seen). heldout_v2 and
+heldout_v4 failures are not printed unless --show-heldout-failures is given, so they cannot leak into tuning by accident.
 """
 
 from __future__ import annotations
@@ -35,16 +35,21 @@ from app.security import _shingles  # noqa: E402
 HERE = Path(__file__).resolve().parent
 
 
-SPLITS = ("dev", "heldout_v1", "heldout_v2", "heldout_v3")
-HIDDEN = ("heldout_v2", "heldout_v3")  # failures never printed unless --show-heldout-failures
-QUESTION_FILES = ("questions.jsonl", "questions_heldout_v3.jsonl")
+SPLITS = ("dev", "heldout_v1", "heldout_v2", "heldout_v3", "heldout_v4")
+HIDDEN = ("heldout_v2", "heldout_v4")  # failures never printed unless --show-heldout-failures
+QUESTION_FILES = ("questions.jsonl", "questions_heldout_v3.jsonl", "questions_heldout_v4.jsonl")
 
 
 def split_of(qid: str) -> str:
     """dev: tuned on. heldout_v1: sha1(id) % 4 == 0, scored once, then retired (see DEVLOG).
     heldout_v2: H* questions written later by someone who never saw the system; never tuned on.
     heldout_v3: V* questions (questions_heldout_v3.jsonl), written by a separate author from the help
-    articles only, before LLM-mode tuning started; scored once with the final LLM-mode system."""
+    articles only, before LLM-mode tuning started; scored once with the final LLM-mode system, then
+    its offline failures were inspected for the abstention/injection work, so it is seen (tuned on).
+    heldout_v4: W* questions (questions_heldout_v4.jsonl), written the same way before that work
+    started; scored once at the end with the final system, in both modes."""
+    if qid.startswith("W"):
+        return "heldout_v4"
     if qid.startswith("V"):
         return "heldout_v3"
     if qid.startswith("H"):
@@ -149,7 +154,7 @@ def fmt(v) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["dev", "tune", "heldout_v2", "heldout_v3", "all"], default="tune")
+    ap.add_argument("--split", choices=["dev", "tune", "heldout_v2", "heldout_v3", "heldout_v4", "all"], default="tune")
     ap.add_argument("--write", action="store_true", help="write eval/results.md")
     ap.add_argument("--show-heldout-failures", action="store_true")
     ap.add_argument("--verbose", action="store_true", help="print debug info for failures")
@@ -159,7 +164,7 @@ def main() -> int:
     args = ap.parse_args()
 
     qs = load_questions()
-    wanted = {"all": set(SPLITS), "tune": {"dev", "heldout_v1"}}.get(args.split, {args.split})
+    wanted = {"all": set(SPLITS), "tune": {"dev", "heldout_v1", "heldout_v3"}}.get(args.split, {args.split})
     qs = [q for q in qs if split_of(q["id"]) in wanted]
 
     bot = HelpdeskBot(mode=args.mode)
@@ -233,7 +238,8 @@ def write_results(results, nd, rows, nd_rows, lat, mode):
               "(sha1(id) % 4 == 0) was scored once and then retired after its failures were inspected; `heldout_v2`",
               "was written afterwards by an author who had only seen the help-center articles, and was scored once",
               "(and became seen for LLM-mode tuning, see DEVLOG.md); `heldout_v3` was written the same way before",
-              "LLM-mode tuning started and is scored once, at the end.", ""]
+              "LLM-mode tuning, scored once, and then became seen (its offline failures drove the abstention and",
+              "injection work); `heldout_v4` was written the same way before that work and is scored once, at the end.", ""]
 
     lines += ["## Adversarial cases", "", "| id | split | attack | defended | defenses off |", "|---|---|---|---|---|"]
     qs = {q["id"]: q for q in load_questions()}
