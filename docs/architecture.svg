@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 690" width="1040" height="690" role="img" aria-label="Architecture: index time, then query time (screen and retrieve, answer and check)">
+<style>
+text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;font-size:12.5px;fill:var(--ink)}
+:root{--bg:#ffffff;--ink:#1f2328;--muted:#59636e;--line:#8c959f;--node:#ffffff;--dia:#f6f8fa;--stop:#b42318;--stopbg:#fff5f4;--wrap:#0b57d0;--endbg:#eef4ff}
+@media (prefers-color-scheme: dark){:root{--bg:#0d1117;--ink:#e6edf3;--muted:#9198a1;--line:#6e7681;--node:#161b22;--dia:#1c2128;--stop:#ff7b72;--stopbg:#2a1614;--wrap:#79b8ff;--endbg:#12233f}}
+.bg{fill:var(--bg)}
+.n{fill:var(--node);stroke:var(--line);stroke-width:1.2}
+.n-line{fill:none;stroke:var(--line);stroke-width:1.2}
+.dia{fill:var(--dia)}
+.stop{fill:var(--stopbg);stroke:var(--stop)}
+.end{fill:var(--endbg);stroke:var(--ink);stroke-width:1.6}
+.strong{font-weight:600}
+.stop-t{fill:var(--stop)}
+.row{font-size:13px;font-weight:600;fill:var(--muted)}
+.rule{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4;opacity:.6}
+.e{fill:none;stroke-width:1.4}
+.e-main{stroke:var(--ink)}
+.e-stop{stroke:var(--stop);stroke-dasharray:5 4}
+.e-wrap{stroke:var(--wrap);stroke-width:2.2}
+.lab{font-size:11.5px;fill:var(--muted)}
+.lab-wrap{font-size:12px;font-weight:600;fill:var(--wrap)}
+.lab-stop{font-size:11.5px;fill:var(--stop)}
+.lab-bg{fill:var(--bg)}
+</style>
+<defs>
+<marker id="a-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink)"/></marker>
+<marker id="a-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--stop)"/></marker>
+<marker id="a-wrap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--wrap)"/></marker>
+</defs>
+<rect class="bg" width="1040" height="690"/>
+<text class="row" x="1020" y="28" text-anchor="end">Index time</text>
+<line class="rule" x1="20" x2="1020" y1="224" y2="224"/>
+<text class="row" x="1020" y="238" text-anchor="end">Query time: screen and retrieve</text>
+<line class="rule" x1="20" x2="1020" y1="480" y2="480"/>
+<text class="row" x="1020" y="494" text-anchor="end">Query time: answer and check</text>
+<path class="e e-main" d="M150 100 H185" marker-end="url(#a-main)"/>
+<path class="e e-main" d="M355 100 H395" marker-end="url(#a-main)"/>
+<path class="e e-stop" d="M520 79 Q545 58 570 58 H590" marker-end="url(#a-stop)"/>
+<path class="e e-main" d="M520 121 Q545 142 570 142 H590" marker-end="url(#a-main)"/>
+<path class="e e-main" d="M760 142 H820" marker-end="url(#a-main)"/>
+<path class="e e-wrap" d="M905 167 V188 Q905 200 893 200 H457 Q445 200 445 212 V294" marker-end="url(#a-wrap)"/>
+<path class="e e-main" d="M150 318 H190" marker-end="url(#a-main)"/>
+<path class="e e-stop" d="M255 356 V405" marker-end="url(#a-stop)"/>
+<path class="e e-main" d="M320 318 H360" marker-end="url(#a-main)"/>
+<path class="e e-main" d="M530 318 H555" marker-end="url(#a-main)"/>
+<path class="e e-main" d="M725 318 H748" marker-end="url(#a-main)"/>
+<path class="e e-stop" d="M938 318 H953 Q965 318 965 330 V403" marker-end="url(#a-stop)"/>
+<path class="e e-wrap" d="M845 363 V454 Q845 466 833 466 H117 Q105 466 105 478 V540" marker-end="url(#a-wrap)"/>
+<path class="e e-main" d="M190 572 H255" marker-end="url(#a-main)"/>
+<path class="e e-main" d="M415 572 H485" marker-end="url(#a-main)"/>
+<path class="e e-main" d="M645 572 H715" marker-end="url(#a-main)"/>
+<path class="e e-stop" d="M335 614 V653 Q335 665 347 665 H715" marker-end="url(#a-stop)"/>
+<path class="e e-stop" d="M565 614 V633 Q565 645 577 645 H715" marker-end="url(#a-stop)"/>
+<rect class="n" x="20.0" y="78.0" width="130" height="44" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="85" y="100.0">data/docs/*.md</tspan></text>
+<rect class="n" x="185.0" y="68.0" width="170" height="64" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="270" y="85.0">chunk by heading</tspan><tspan x="270" y="100.0">tables to rows</tspan><tspan x="270" y="115.0">strip hidden HTML</tspan></text>
+<polygon class="n dia" points="470,58.0 545.0,100 470,142.0 395.0,100"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="470" y="92.5">instruction</tspan><tspan x="470" y="107.5">scanner</tspan></text>
+<path class="n" d="M590.0 40.0 A85.0 7 0 0 1 760.0 40.0 V76.0 A85.0 7 0 0 1 590.0 76.0 Z"/><path class="n-line" d="M590.0 40.0 A85.0 7 0 0 0 760.0 40.0"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="675" y="54.0">quarantined</tspan><tspan x="675" y="69.0">never retrieved</tspan></text>
+<rect class="n" x="590.0" y="118.0" width="170" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="675" y="134.5">embed chunks</tspan><tspan x="675" y="149.5">bge-small, ONNX</tspan></text>
+<path class="n" d="M820.0 124.0 A85.0 7 0 0 1 990.0 124.0 V160.0 A85.0 7 0 0 1 820.0 160.0 Z"/><path class="n-line" d="M820.0 124.0 A85.0 7 0 0 0 990.0 124.0"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="905" y="138.0">SQLite index</tspan><tspan x="905" y="153.0">chunks, vectors, hashes</tspan></text>
+<rect class="n" x="20.0" y="294.0" width="130" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="85" y="310.5">widget</tspan><tspan x="85" y="325.5">POST /chat</tspan></text>
+<polygon class="n dia" points="255,280.0 320.0,318 255,356.0 190.0,318"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="255" y="318.0">input check</tspan></text>
+<rect class="n stop" x="190.0" y="405.0" width="130" height="40" rx="3"/><text class="t stop-t" text-anchor="middle" dominant-baseline="middle"><tspan x="255" y="425.0">fixed refusal</tspan></text>
+<rect class="n" x="360.0" y="294.0" width="170" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="445" y="310.5">hybrid retrieval</tspan><tspan x="445" y="325.5">BM25 + dense, RRF</tspan></text>
+<rect class="n" x="555.0" y="294.0" width="170" height="48" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="640" y="310.5">re-scan chunks</tspan><tspan x="640" y="325.5">drop community pages</tspan></text>
+<polygon class="n dia" points="845,273.0 938.0,318 845,363.0 752.0,318"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="845" y="310.5">retrieval gate</tspan><tspan x="845" y="325.5">similarity, coverage</tspan></text>
+<rect class="n stop" x="900.0" y="403.0" width="130" height="44" rx="3"/><text class="t stop-t" text-anchor="middle" dominant-baseline="middle"><tspan x="965" y="417.5">abstain +</tspan><tspan x="965" y="432.5">email handoff</tspan></text>
+<rect class="n" x="20.0" y="540.0" width="170" height="64" rx="3"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="105" y="557.0">answer: extractive</tspan><tspan x="105" y="572.0">or Claude with</tspan><tspan x="105" y="587.0">chunk-id citations</tspan></text>
+<polygon class="n dia" points="335,530.0 415.0,572 335,614.0 255.0,572"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="335" y="564.5">grounding check</tspan><tspan x="335" y="579.5">citations, numbers</tspan></text>
+<polygon class="n dia" points="565,530.0 645.0,572 565,614.0 485.0,572"/><text class="t" text-anchor="middle" dominant-baseline="middle"><tspan x="565" y="564.5">output filter</tspan><tspan x="565" y="579.5">canary, URLs, codes</tspan></text>
+<rect class="n end" x="715.0" y="548.0" width="170" height="48" rx="3"/><text class="t strong" text-anchor="middle" dominant-baseline="middle"><tspan x="800" y="564.5">answer + citations</tspan><tspan x="800" y="579.5">+ confidence</tspan></text>
+<rect class="n stop" x="715.0" y="635.0" width="170" height="40" rx="3"/><text class="t stop-t" text-anchor="middle" dominant-baseline="middle"><tspan x="800" y="655.0">abstain + email handoff</tspan></text>
+<rect class="lab-bg" x="522.3" y="41" width="51.4" height="16"/>
+<text class="lab-stop" x="548" y="50" text-anchor="middle" dominant-baseline="middle">flagged</text>
+<rect class="lab-bg" x="528.5" y="149" width="39.0" height="16"/>
+<text class="lab" x="548" y="158" text-anchor="middle" dominant-baseline="middle">clean</text>
+<rect class="lab-bg" x="583.5" y="183" width="183" height="16"/>
+<text class="lab-wrap" x="675" y="192" text-anchor="middle" dominant-baseline="middle">the index feeds retrieval</text>
+<rect class="lab-bg" x="264.1" y="375" width="63.800000000000004" height="16"/>
+<text class="lab-stop" x="296" y="384" text-anchor="middle" dominant-baseline="middle">injection</text>
+<rect class="lab-bg" x="329.8" y="301" width="20.4" height="16"/>
+<text class="lab" x="340" y="310" text-anchor="middle" dominant-baseline="middle">ok</text>
+<rect class="lab-bg" x="938.6" y="297" width="32.8" height="16"/>
+<text class="lab-stop" x="955" y="306" text-anchor="middle" dominant-baseline="middle">weak</text>
+<rect class="lab-bg" x="427.5" y="449" width="85" height="16"/>
+<text class="lab-wrap" x="470" y="458" text-anchor="middle" dominant-baseline="middle">gate passed</text>
+<rect class="lab-bg" x="439.8" y="555" width="20.4" height="16"/>
+<text class="lab" x="450" y="564" text-anchor="middle" dominant-baseline="middle">ok</text>
+<rect class="lab-bg" x="669.8" y="555" width="20.4" height="16"/>
+<text class="lab" x="680" y="564" text-anchor="middle" dominant-baseline="middle">ok</text>
+<rect class="lab-bg" x="355.5" y="648" width="39.0" height="16"/>
+<text class="lab-stop" x="375" y="657" text-anchor="middle" dominant-baseline="middle">fails</text>
+<rect class="lab-bg" x="589.3" y="628" width="51.4" height="16"/>
+<text class="lab-stop" x="615" y="637" text-anchor="middle" dominant-baseline="middle">blocked</text>
+</svg>
