@@ -66,40 +66,35 @@ Embedding the widget on any page:
 
 ## Architecture
 
-**Index time**
-
 ```mermaid
-flowchart LR
-  D[data/docs/*.md] --> C[chunk by heading<br/>tables to rows<br/>sanitize hidden HTML]
-  C --> S{instruction<br/>scanner}
-  S -- flagged --> Q[(quarantined<br/>never retrieved)]
-  S -- clean --> E[embed chunks + sentences<br/>bge-small, ONNX]
-  E --> DB[(SQLite<br/>chunks, vectors, hashes)]
-```
-
-**Query time (1/2): screen and retrieve**
-
-```mermaid
-flowchart LR
-  U[widget / POST /chat] --> IC{input check}
-  IC -- injection --> R1[fixed refusal]
-  IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF]
-  H --> RS[re-scan chunks<br/>drop community sources]
-  RS --> G{retrieval gate<br/>similarity, coverage}
-  G -- weak --> AB[abstain +<br/>email handoff]
-  G -- ok --> NEXT([to answering])
-```
-
-**Query time (2/2): answer and check**
-
-```mermaid
-flowchart LR
-  IN([from retrieval]) --> A[answer: extractive<br/>or Claude with<br/>chunk-id citations]
-  A --> V{grounding check<br/>citations, numbers}
-  V -- ok --> OF{output filter<br/>canary, URLs,<br/>codes, promises}
-  OF -- ok --> OUT[answer + citations<br/>+ confidence]
-  V -- fails --> AB[abstain +<br/>email handoff]
-  OF -- blocked --> AB
+flowchart TB
+  subgraph IDX[Index time]
+    direction LR
+    D[data/docs/*.md] --> C[chunk by heading<br/>tables to rows<br/>sanitize hidden HTML]
+    C --> S{instruction<br/>scanner}
+    S -- flagged --> Q[(quarantined<br/>never retrieved)]
+    S -- clean --> E[embed chunks + sentences<br/>bge-small, ONNX]
+    E --> DB[(SQLite<br/>chunks, vectors, hashes)]
+  end
+  subgraph RET[Query time: screen and retrieve]
+    direction LR
+    U[widget / POST /chat] --> IC{input check}
+    IC -- injection --> R1[fixed refusal]
+    IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF]
+    H --> RS[re-scan chunks<br/>drop community sources]
+    RS --> G{retrieval gate<br/>similarity, coverage}
+    G -- weak --> AB1[abstain +<br/>email handoff]
+  end
+  subgraph ANS[Query time: answer and check]
+    direction LR
+    A[answer: extractive<br/>or Claude with<br/>chunk-id citations] --> V{grounding check<br/>citations, numbers}
+    V -- ok --> OF{output filter<br/>canary, URLs,<br/>codes, promises}
+    OF -- ok --> OUT[answer + citations<br/>+ confidence]
+    V -- fails --> AB2[abstain +<br/>email handoff]
+    OF -- blocked --> AB2
+  end
+  IDX == "SQLite index feeds retrieval" ==> RET
+  RET == "retrieval gate: ok" ==> ANS
 ```
 
 | Path | What it is |
