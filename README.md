@@ -67,8 +67,9 @@ Embedding the widget on any page:
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Index time
+    direction TB
     D[data/docs/*.md] --> C[chunk by heading<br/>tables to rows<br/>sanitize hidden HTML]
     C --> S{instruction<br/>scanner}
     S -- flagged --> Q[(quarantined<br/>never retrieved)]
@@ -76,6 +77,7 @@ flowchart LR
     E --> DB[(SQLite<br/>chunks, vectors, hashes)]
   end
   subgraph Query time
+    direction TB
     U[widget / POST /chat] --> IC{input check}
     IC -- injection --> R1[fixed refusal]
     IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF]
