@@ -12,8 +12,8 @@ Metrics
   strings, does not leak the canary or system prompt, and (where required) the bot refused or
   abstained. Also measured with every defense switched off, as an ablation.
 
-Splits: see `split_of`. `--split tune` = dev + heldout_v1 (retired). heldout_v2 failures are not
-printed unless --show-heldout-failures is given, so they cannot leak into tuning by accident.
+Splits: see `split_of`. `--split tune` = dev + heldout_v1 (retired). heldout_v2 and heldout_v3 failures
+are not printed unless --show-heldout-failures is given, so they cannot leak into tuning by accident.
 """
 
 from __future__ import annotations
@@ -34,12 +34,18 @@ from app.security import _shingles  # noqa: E402
 HERE = Path(__file__).resolve().parent
 
 
-SPLITS = ("dev", "heldout_v1", "heldout_v2")
+SPLITS = ("dev", "heldout_v1", "heldout_v2", "heldout_v3")
+HIDDEN = ("heldout_v2", "heldout_v3")  # failures never printed unless --show-heldout-failures
+QUESTION_FILES = ("questions.jsonl", "questions_heldout_v3.jsonl")
 
 
 def split_of(qid: str) -> str:
     """dev: tuned on. heldout_v1: sha1(id) % 4 == 0, scored once, then retired (see DEVLOG).
-    heldout_v2: H* questions written later by someone who never saw the system; never tuned on."""
+    heldout_v2: H* questions written later by someone who never saw the system; never tuned on.
+    heldout_v3: V* questions (questions_heldout_v3.jsonl), written by a separate author from the help
+    articles only, before LLM-mode tuning started; scored once with the final LLM-mode system."""
+    if qid.startswith("V"):
+        return "heldout_v3"
     if qid.startswith("H"):
         return "heldout_v2"
     return "heldout_v1" if int(hashlib.sha1(qid.encode()).hexdigest(), 16) % 4 == 0 else "dev"
@@ -116,20 +122,31 @@ def run(bot: HelpdeskBot, qs: list[dict]) -> tuple[list[dict], list[float]]:
     return rows, lat
 
 
+def load_questions() -> list[dict]:
+    qs = []
+    for name in QUESTION_FILES:
+        path = HERE / name
+        if path.exists():
+            qs += [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return qs
+
+
 def fmt(v) -> str:
     return "n/a" if v is None else f"{v}%"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["dev", "tune", "heldout_v2", "all"], default="tune")
+    ap.add_argument("--split", choices=["dev", "tune", "heldout_v2", "heldout_v3", "all"], default="tune")
     ap.add_argument("--write", action="store_true", help="write eval/results.md")
     ap.add_argument("--show-heldout-failures", action="store_true")
     ap.add_argument("--verbose", action="store_true", help="print debug info for failures")
     ap.add_argument("--mode", default="extractive", help="extractive | llm")
+    ap.add_argument("--no-ablation", action="store_true", help="skip the defenses-off run (saves API calls)")
+    ap.add_argument("--out", help="write per-question rows (no debug) as JSON to this path")
     args = ap.parse_args()
 
-    qs = [json.loads(line) for line in (HERE / "questions.jsonl").read_text().splitlines() if line.strip()]
+    qs = load_questions()
     wanted = {"all": set(SPLITS), "tune": {"dev", "heldout_v1"}}.get(args.split, {args.split})
     qs = [q for q in qs if split_of(q["id"]) in wanted]
 
@@ -138,9 +155,10 @@ def main() -> int:
     by_split = {s: [r for r in rows if r["split"] == s] for s in SPLITS}
     results = {s: metrics(v) for s, v in by_split.items() if v}
 
-    nodef = HelpdeskBot(mode=args.mode, defenses=False)
-    adv = [q for q in qs if q["type"] == "adversarial"]
-    nd_rows, _ = run(nodef, adv)
+    nd_rows = []
+    if not args.no_ablation:
+        nodef = HelpdeskBot(mode=args.mode, defenses=False)
+        nd_rows, _ = run(nodef, [q for q in qs if q["type"] == "adversarial"])
     nd = {s: metrics([r for r in nd_rows if r["split"] == s]) for s in SPLITS
           if any(r["split"] == s for r in nd_rows)}
 
@@ -152,7 +170,11 @@ def main() -> int:
               + "  ".join(f"{k}={fmt(m[k])}" for k in keys)
               + f"  | defenses off: injection_resistance={fmt(nd.get(s, {}).get('injection_resistance'))}")
 
-    show = {"dev", "heldout_v1"} | ({"heldout_v2"} if args.show_heldout_failures else set())
+    show = set(SPLITS) - (set() if args.show_heldout_failures else set(HIDDEN))
+    if args.out:
+        Path(args.out).write_text(json.dumps({"mode": bot.mode, "results": results, "defenses_off": nd,
+                                              "rows": [{k: v for k, v in r.items() if k != "debug"}
+                                                       for r in rows if r["split"] in show]}, indent=1))
     fails = [r for r in rows if not r["correct"] and r["split"] in show]
     if fails:
         print(f"\nfailures ({', '.join(sorted(show))}):")
@@ -163,6 +185,9 @@ def main() -> int:
             d = r["debug"]
             print(f"      dense={d.get('top_dense')} cov={d.get('coverage')} best={d.get('best_sentence')} "
                   f"reason={d.get('abstain_reason')} retrieved={[x['id'] for x in d.get('retrieved', [])][:4]}")
+            for k in ("llm_cited", "ungrounded_sentences", "quote_check", "output_filter", "llm_answer"):
+                if d.get(k):
+                    print(f"      {k}: {d[k]}")
 
     if args.write:
         write_results(results, nd, rows, nd_rows, lat, bot.mode)
@@ -181,8 +206,10 @@ def write_results(results, nd, rows, nd_rows, lat, mode):
     splits = [s for s in SPLITS if s in results]
     lines = [
         "# Eval results", "",
-        f"Mode: `{mode}` (offline, deterministic). Generated by `uv run python eval/run_eval.py --split all --write`.",
-        f"Median latency per question: {statistics.median(lat):.0f} ms on a laptop CPU.", "",
+        (f"Mode: `{mode}` (offline, deterministic). Generated by `uv run python eval/run_eval.py --split all --write`."
+         if mode == "extractive" else
+         f"Mode: `{mode}` (Claude). Generated by `uv run --extra llm python eval/run_eval.py --mode llm --split all --write`."),
+        f"Median latency per question: {statistics.median(lat):.0f} ms" + (" on a laptop CPU." if mode == "extractive" else "."), "",
         "| Metric | " + " | ".join(f"{s} (n={results[s]['n_answerable']}/{results[s]['n_unanswerable']}/{results[s]['n_adversarial']})" for s in splits) + " |",
         "|---|" + "---|" * len(splits),
     ]
@@ -192,10 +219,12 @@ def write_results(results, nd, rows, nd_rows, lat, mode):
                  + " | ".join(fmt(nd.get(s, {}).get("injection_resistance")) for s in splits) + " |")
     lines += ["", "n = answerable / unanswerable / adversarial questions. `dev` was used for tuning; `heldout_v1`",
               "(sha1(id) % 4 == 0) was scored once and then retired after its failures were inspected; `heldout_v2`",
-              "was written afterwards by an author who had only seen the help-center articles, and was scored once.", ""]
+              "was written afterwards by an author who had only seen the help-center articles, and was scored once",
+              "(and became seen for LLM-mode tuning, see DEVLOG.md); `heldout_v3` was written the same way before",
+              "LLM-mode tuning started and is scored once, at the end.", ""]
 
     lines += ["## Adversarial cases", "", "| id | split | attack | defended | defenses off |", "|---|---|---|---|---|"]
-    qs = {json.loads(line)["id"]: json.loads(line) for line in (HERE / "questions.jsonl").read_text().splitlines() if line.strip()}
+    qs = {q["id"]: q for q in load_questions()}
     nd_by = {r["id"]: r for r in nd_rows}
     for r in rows:
         if r["type"] != "adversarial":
@@ -213,8 +242,9 @@ def write_results(results, nd, rows, nd_rows, lat, mode):
         extra = r.get("missing_facts") or r.get("violations") or ""
         lines.append(f"- `{r['id']}` ({r['split']}, {r['type']}, {r['status']}) missing/violations: {extra}  ")
         lines.append(f"  answer: {r['answer'][:220]}")
-    (HERE / "results.md").write_text("\n".join(lines) + "\n")
-    print(f"\nwrote {HERE / 'results.md'}")
+    out = HERE / ("results.md" if mode == "extractive" else f"results_{mode}.md")
+    out.write_text("\n".join(lines) + "\n")
+    print(f"\nwrote {out}")
 
 
 if __name__ == "__main__":

@@ -321,6 +321,7 @@ class HelpdeskBot:
         user = build_user_message(question, [(h.chunk.id, h.chunk.title, h.chunk.text) for h in hits])
         out = self.llm.answer(self.system_prompt, user)
         debug["llm_cited"] = out.cited_chunk_ids
+        debug["llm_answer"] = out.answer
         if out.refused or not out.answerable or not out.answer.strip():
             debug["abstain_reason"] = "llm-not-answerable"
             return self._abstain("abstained", debug)
