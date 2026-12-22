@@ -113,3 +113,29 @@ def numbers_in(text: str) -> set[str]:
         v = m.replace(",", "").replace(" ", "")
         found.add(v.lstrip("$"))
     return found
+
+
+_ELLIPSIS = re.compile(r"\.\.\.|\u2026|\[\.\.\.\]")
+
+
+def quote_in_text(quote: str, text: str, min_tokens: int = 3) -> bool:
+    """True if `quote` occurs in `text` verbatim, up to case, punctuation and whitespace.
+
+    Compared as token sequences, so markdown, curly quotes and dash styles do not matter. A quote
+    may skip text with an ellipsis; every fragment must then occur in order. Fragments shorter than
+    `min_tokens` tokens are not evidence on their own, so a quote must have at least one fragment
+    that long.
+    """
+    hay = " " + " ".join(tokenize(text)) + " "
+    pos, long_enough = 0, False
+    for frag in _ELLIPSIS.split(quote):
+        toks = tokenize(frag)
+        if not toks:
+            continue
+        needle = " " + " ".join(toks) + " "
+        i = hay.find(needle, pos)
+        if i < 0:
+            return False
+        pos = i + len(needle) - 1
+        long_enough |= len(toks) >= min_tokens
+    return long_enough

@@ -38,6 +38,7 @@ class Settings:
 
     # Retrieval
     top_k: int = 6
+    llm_top_k: int = 10  # the model can read a few more chunks than the extractive selector
     rrf_k: int = 60
 
     # Store identity, used in prompts and canned replies

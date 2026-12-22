@@ -3,7 +3,7 @@ import textwrap
 import pytest
 
 from app.chunking import chunk_document, parse_document, sanitize
-from app.textutil import split_sentences
+from app.textutil import quote_in_text, split_sentences
 
 
 def doc(body: str, **meta):
@@ -84,3 +84,14 @@ def test_sanitize_strips_links_and_emphasis():
 def test_sentence_splitter_keeps_abbreviations():
     s = split_sentences("Open Mon. through Sat. from 8 a.m. to 8 p.m. ET. Email us, e.g. for returns.")
     assert len(s) == 2
+
+
+def test_quote_in_text_tolerates_formatting_but_not_edits():
+    text = "Returns: **Opened** items can be returned within 15 days \u2014 a 10% restocking fee applies."
+    assert quote_in_text("opened items can be returned within 15 days", text)
+    assert quote_in_text("\u201cOpened items can be returned within 15 days - a 10% restocking fee applies.\u201d", text)
+    assert quote_in_text("Opened items can be returned ... a 10% restocking fee applies", text)
+    assert not quote_in_text("opened items can be returned within 30 days", text)
+    assert not quote_in_text("a 10% restocking fee ... opened items", text)  # fragments out of order
+    assert not quote_in_text("15 days", text)  # too short to be evidence
+    assert not quote_in_text("", text)

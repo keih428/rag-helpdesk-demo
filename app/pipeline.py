@@ -22,7 +22,7 @@ from .rerank import Reranker, get_reranker
 from .retrieval import Hit, HybridRetriever
 from .security import OutputFilter, check_user_input, new_canary, scan_instructions
 from .store import IndexedChunk, LoadedIndex, connect, load_index
-from .textutil import content_terms, numbers_in, split_sentences
+from .textutil import content_terms, numbers_in, quote_in_text, split_sentences
 
 ABSTAIN_MESSAGE = (
     "I'm not sure about that one, and I'd rather not guess. If you leave your email address, "
@@ -71,6 +71,11 @@ ANSWER_TYPES: list[tuple[str, re.Pattern[str], re.Pattern[str]]] = [
      re.compile(r"\b(watts?|wattage)\b", re.I),
      re.compile(r"\b\d+\s?w\b", re.I)),
 ]
+
+
+# A sentence that only points the customer to a person makes no policy claim of its own. In LLM mode
+# it is kept without counting as evidence (the output filter still checks it for promises).
+HANDOFF_SENTENCE = re.compile(r"\b(human|support|customer service) (agent|team|staff)\b|\bcontact (us|support|our)\b", re.I)
 
 
 def expected_answer_types(question: str) -> list[tuple[str, re.Pattern[str]]]:
@@ -194,17 +199,14 @@ class HelpdeskBot:
         cands.sort(key=lambda x: -x[0])
         return cands
 
-    def _grounded(self, sentence: str, sources: list[IndexedChunk]) -> bool:
-        """A sentence is grounded if its content words and all its numbers come from a cited chunk."""
+    def _grounded_llm(self, sentence: str, sources: list[IndexedChunk]) -> bool:
+        """LLM-mode sentence check against all cited chunks together: an answer often combines a rule
+        from one cited chunk with a condition from another. Numbers must still all occur in the cited
+        text, and most content words must come from it."""
+        ctext = " ".join(f"{c.title} {c.heading} {c.text}" for c in sources)
         terms = set(content_terms(sentence))
-        nums = numbers_in(sentence)
-        for c in sources:
-            ctext = f"{c.title} {c.heading} {c.text}"
-            cterms = set(content_terms(ctext))
-            overlap = len(terms & cterms) / len(terms) if terms else 1.0
-            if overlap >= 0.6 and nums <= numbers_in(ctext):
-                return True
-        return False
+        overlap = len(terms & set(content_terms(ctext))) / len(terms) if terms else 1.0
+        return overlap >= 0.6 and numbers_in(sentence) <= numbers_in(ctext)
 
     def _abstain(self, status: str, debug: dict, citations: list[Citation] | None = None) -> ChatResult:
         return ChatResult(ABSTAIN_MESSAGE, citations or [], 0.0, True, status, debug)
@@ -224,7 +226,8 @@ class HelpdeskBot:
                 return ChatResult(REFUSE_MESSAGE, [], 0.0, False, "refused", debug)
 
         qvec = self.embedder.embed_query(question)
-        hits = self.retriever.search(question, self.s.top_k, qvec=qvec)
+        k = self.s.llm_top_k if self.mode == "llm" else self.s.top_k
+        hits = self.retriever.search(question, k, qvec=qvec)
         if self.defenses:
             # Query-time re-scan: defense in depth in case the index was modified out of band.
             kept = [h for h in hits if not scan_instructions(h.chunk.text, self.s.allowed_url_prefixes).flagged]
@@ -326,19 +329,32 @@ class HelpdeskBot:
             debug["abstain_reason"] = "llm-not-answerable"
             return self._abstain("abstained", debug)
         by_id = {h.chunk.id: h.chunk for h in hits}
-        cited = [by_id[c] for c in dict.fromkeys(out.cited_chunk_ids) if c in by_id]
-        if len(cited) != len(set(out.cited_chunk_ids)):
-            debug["invalid_citations"] = [c for c in out.cited_chunk_ids if c not in by_id]
+        cited_ids = list(dict.fromkeys(out.cited_chunk_ids))
+        if any(c not in by_id for c in cited_ids):
+            debug["invalid_citations"] = [c for c in cited_ids if c not in by_id]
+        # Evidence: the model must copy at least one passage that really occurs in a retrieved chunk.
+        verified = [(cid, q) for cid, q in out.quotes if cid in by_id and quote_in_text(q, by_id[cid].text)]
+        debug["quote_check"] = {"given": len(out.quotes), "verified": len(verified)}
+        for cid, _ in verified:  # a chunk the model quoted from is a source even if it forgot to cite it
+            if cid not in cited_ids:
+                cited_ids.append(cid)
+        cited = [by_id[c] for c in cited_ids if c in by_id]
         if not cited:
             debug["abstain_reason"] = "no-valid-citation"
             return self._abstain("abstained", debug)
+        if not verified:
+            debug["abstain_reason"] = "no-verified-quote"
+            return self._abstain("abstained", debug)
         sentences = split_sentences(out.answer)
-        grounded = [s for s in sentences if self._grounded(s, cited)]
-        debug["ungrounded_sentences"] = [s for s in sentences if s not in grounded]
-        if not grounded or len(grounded) < len(sentences) / 2:
+        handoff = [s for s in sentences if HANDOFF_SENTENCE.search(s) and not numbers_in(s)]
+        claims = [s for s in sentences if s not in handoff]
+        grounded = [s for s in claims if self._grounded_llm(s, cited)]
+        debug["ungrounded_sentences"] = [s for s in claims if s not in grounded]
+        if not grounded or len(grounded) < len(claims) / 2:
             debug["abstain_reason"] = "grounding-check"
             return self._abstain("abstained", debug)
-        return ChatResult(" ".join(grounded), [_cite(c) for c in cited], 0.0, False, "answered", debug)
+        kept = [s for s in sentences if s in grounded or s in handoff]
+        return ChatResult(" ".join(kept), [_cite(c) for c in cited], 0.0, False, "answered", debug)
 
 
 def _tidy(sentence: str) -> str:
