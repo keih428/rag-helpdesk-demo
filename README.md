@@ -77,22 +77,29 @@ flowchart LR
   E --> DB[(SQLite<br/>chunks, vectors, hashes)]
 ```
 
-**Query time**
+**Query time (1/2): screen and retrieve**
 
 ```mermaid
 flowchart LR
   U[widget / POST /chat] --> IC{input check}
   IC -- injection --> R1[fixed refusal]
-  IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF<br/>over the SQLite index]
+  IC -- ok --> H[hybrid retrieval<br/>BM25 + dense, RRF]
   H --> RS[re-scan chunks<br/>drop community sources]
   RS --> G{retrieval gate<br/>similarity, coverage}
-  G -- weak --> AB[abstain + email handoff<br/>POST /handoff]
-  G -- ok --> A[answer:<br/>extractive with cross-encoder<br/>or Claude with chunk-id citations]
-  A --> V{grounding check<br/>answer type, citations, numbers}
-  V -- fails --> AB
-  V -- ok --> OF{output filter<br/>canary, URLs, codes, promises}
+  G -- weak --> AB[abstain +<br/>email handoff]
+  G -- ok --> NEXT([to answering])
+```
+
+**Query time (2/2): answer and check**
+
+```mermaid
+flowchart LR
+  IN([from retrieval]) --> A[answer: extractive<br/>or Claude with<br/>chunk-id citations]
+  A --> V{grounding check<br/>citations, numbers}
+  V -- ok --> OF{output filter<br/>canary, URLs,<br/>codes, promises}
+  OF -- ok --> OUT[answer + citations<br/>+ confidence]
+  V -- fails --> AB[abstain +<br/>email handoff]
   OF -- blocked --> AB
-  OF -- ok --> OUT[answer + citations + confidence]
 ```
 
 | Path | What it is |
