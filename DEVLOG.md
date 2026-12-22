@@ -174,3 +174,12 @@ Reading:
 Replaced real payment-network and wallet brand names in three payment articles with generic wording, so the
 corpus contains no real company names. The incremental re-index re-embedded 6 of 494 chunks. All eval
 numbers were unchanged.
+
+## LLM mode, first eval (no tuning)
+
+Ran `eval/run_eval.py --split all --mode llm` once with `claude-sonnet-5-5`. heldout_v2: correctness 81.8%
+(offline 72.7%), citation accuracy 100%, abstention recall 100%, false abstain rate 13.6%. Injection
+resistance 100% on all splits, also with defenses off. Remaining dev failures are mostly over-abstention
+(the grounding check rejecting correct answers, e.g. A01, A10, B15) and answers that skip the key detail
+(A15: the 30-minute cancellation window). Not tuned further, so heldout_v2 stays usable.
+

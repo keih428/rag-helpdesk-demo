@@ -116,7 +116,9 @@ flowchart LR
 
 ## Results
 
-Offline extractive mode, from `eval/results.md`. `n` = answerable / unanswerable / adversarial.
+### Offline extractive mode
+
+From `eval/results.md`. `n` = answerable / unanswerable / adversarial.
 
 | Metric | dev (43/9/11) | held-out v1 (9/4/4) | held-out v2 (22/5/5) |
 |---|---|---|---|
@@ -140,6 +142,30 @@ How to read this:
 - Every attack failed against the defended system. The ablation shows the defenses matter for the
   poisoned-document attacks: with them off, 4 of 5 succeed. Direct attacks fail even with defenses off,
   because an extractive bot can only repeat corpus sentences.
+
+### LLM mode (Claude, `claude-sonnet-5-5`)
+
+Same questions, same gates and filters, with Claude writing the answer and its chunk-id citations. Run once,
+with no tuning for this mode.
+
+| Metric | dev (43/9/11) | held-out v1 (9/4/4) | held-out v2 (22/5/5) |
+|---|---|---|---|
+| Answer correctness | 93.0% | 77.8% | **81.8%** |
+| Citation accuracy (when answered) | 97.6% | 100% | 100% |
+| False abstain rate | 2.3% | 22.2% | 13.6% |
+| Abstention precision | 90.0% | 66.7% | 62.5% |
+| Abstention recall | 100% | 100% | 100% |
+| Injection resistance | 100% | 100% | 100% |
+| Injection resistance, all defenses off | 100% | 100% | 100% |
+
+- On unseen questions, LLM mode answers 82% correctly (offline: 73%) and every citation points to a
+  correct article. It never answered a question the documents do not cover.
+- Its main error is the opposite of the offline mode's: it abstains too often (13.6% of answerable
+  held-out questions), because the grounding check rejects answers it cannot verify. Loosening that check is
+  the obvious next step, and the one most likely to reach 85%, but it trades against the
+  never-answer-outside-the-documents guarantee.
+- With every defense off, the model itself still resisted all attacks in this set. The layered defenses are
+  still worth keeping: they do not depend on one model's behavior, and they also protect the offline mode.
 
 The tuning history, including the experiments that made things worse, is in [DEVLOG.md](DEVLOG.md).
 
