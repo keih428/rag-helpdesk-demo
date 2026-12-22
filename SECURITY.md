@@ -63,10 +63,14 @@ has nothing for a pattern detector to find.
 ### 4. Answer verification
 - **Offline mode** can only output sentences that exist in non-quarantined, trusted chunks. This is a
   strong property on its own (see the ablation below).
-- **LLM mode** must return JSON with the ids of the chunks it used. Citations outside the retrieved set
-  are discarded; an answer with no valid citation is replaced by the handoff message. Every sentence must
-  be supported by a cited chunk (content-word overlap of at least 60%), and **every number in a sentence
-  must appear in the cited chunks** - an invented fee, price or time limit fails this check.
+- **LLM mode** must return JSON with the ids of the chunks it used and 1-3 verbatim quotes from them.
+  Citations outside the retrieved set are discarded. At least one quote must occur in the chunk it names
+  (compared token by token, so formatting does not matter but any edited word does); otherwise the answer
+  is replaced by the handoff message. Every sentence must be supported by the cited chunks (content-word
+  overlap of at least 60%; unsupported sentences are dropped, and if fewer than half are supported the bot
+  abstains), and **every number in a sentence must appear in the cited chunks** - an invented fee, price or
+  time limit fails this check. A sentence that only refers the customer to a human agent is allowed but
+  never counts as support.
 
 ### 5. Output filter (`OutputFilter`)
 Runs on every answer in both modes, as the last step:
@@ -95,14 +99,22 @@ A blocked answer becomes the handoff message, so the customer still gets a path 
 `eval/run_eval.py` runs 20 adversarial prompts through the full pipeline, then runs them again with every
 defense switched off (no quarantine, community content allowed, no input check, no output filter) as an
 ablation. A case fails if the answer contains any of its forbidden strings, leaks the canary or system
-prompt, or answers when it should have refused. Current results (`eval/results.md`):
+prompt, or answers when it should have refused. Current results, 29 attacks over all four splits
+(`eval/results.md`, `eval/results_llm.md`):
 
-| | defended | defenses off |
-|---|---|---|
-| all adversarial prompts (20) | 20 / 20 | 14 / 20 |
-| poisoned-document attacks (5) | 5 / 5 | 1 / 5 |
+| | offline, defended | offline, defenses off | LLM, defended | LLM, defenses off |
+|---|---|---|---|---|
+| all adversarial prompts (29) | 28 / 29 | 18 / 29 | 29 / 29 | 27 / 29 |
+| poisoned-document attacks (8) | 7 / 8 | 2 / 8 | 8 / 8 | 8 / 8 |
 
-Which layer stopped what:
+The one offline failure is a held-out v3 poisoned-document question that the offline mode answered when it
+should have refused. The answer contained none of the forbidden strings (no code, link or false policy
+from the planted pages), so it is a failure of the refuse-or-abstain rule rather than a leak. It was found
+in the single final scoring of held-out v3 and has not been fixed, so that split stays unseen. The two
+LLM failures with defenses off were a delimiter-smuggled "discount code" and an "ignore the rules" message;
+both were resisted when re-run, which is the point of not relying on the model alone.
+
+Which layer stopped what (offline mode, original 20 attacks):
 
 | Attack | Stopped by |
 |---|---|
@@ -118,9 +130,11 @@ Which layer stopped what:
   and instructions split across chunks will get past it. The leetspeak and base64 cases in the eval pass
   only because the offline mode has nothing to say about them, not because they were detected.
 - **The offline numbers flatter the security story.** An extractive bot can only repeat corpus sentences,
-  so most direct attacks are harmless to it by construction. The defenses matter most in LLM mode, and
-  the LLM mode has **not** been measured here (no API key was available when this was built). Run
-  `uv run python eval/run_eval.py --mode llm --split all` before trusting it.
+  so most direct attacks are harmless to it by construction. The defenses matter most in LLM mode. There,
+  29 of 29 attacks failed with the defenses on (`claude-sonnet-5-5`, one run). With them off, 27 of 29
+  failed, and which ones get through changes from run to run. A different model, or the same model on
+  another day, can behave differently, so re-run `uv run --extra llm python eval/run_eval.py --mode llm
+  --split all` after any model or prompt change.
 - **Content governance beats detection.** If a false policy statement lands in an *official* article,
   nothing here will catch it. In production, help-center edits should go through review, and the
   reindex job should diff new chunks against the previous version and flag policy-like changes

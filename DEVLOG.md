@@ -183,3 +183,99 @@ resistance 100% on all splits, also with defenses off. Remaining dev failures ar
 (the grounding check rejecting correct answers, e.g. A01, A10, B15) and answers that skip the key detail
 (A15: the 30-minute cancellation window). Not tuned further, so heldout_v2 stays usable.
 
+
+## LLM mode, tuning (iterations L1-L3)
+
+Ground rules for this round:
+- **heldout_v2 is now "seen" for LLM mode.** Its failures were never printed, but the first LLM run's
+  headline numbers on it (81.8%, false-abstain 13.6%) are what motivated this work, so it can only be
+  reported from here on.
+- **A fresh heldout_v3 (34 answerable / 8 unanswerable / 9 adversarial, ids V01-V51,
+  `eval/questions_heldout_v3.jsonl`) was written before any tuning**, by a separate agent that read only
+  the 42 help articles (no code, eval files, results or this log) and was shown only the jsonl schema.
+  Its failures are hidden like heldout_v2's, and it was scored exactly once, with the final system.
+- Tuning used dev (and the retired heldout_v1) only, with `--no-ablation` to save API calls.
+
+**L0 - baseline re-run (no code change).** dev 97.7%, heldout_v1 88.9%. (The first LLM run had dev at
+93.0%; the model is not deterministic, so dev moves by a question or two between identical runs.)
+Failures: A01 abstained by the grounding check because two of its three sentences were "The excerpts don't
+say whether..." and "A human agent can confirm...", neither of which is a policy claim; A10 the model said
+"not answerable" because the right chunk was not in the top 6.
+
+**L1 - quotes, grounding over the cited set, more context.**
+- Structured output gains `quotes: [{chunk_id, quote}]`, written before the answer. At least one quote
+  must occur in the chunk it names (`quote_in_text`: token-sequence match, so markdown, curly quotes and
+  dash styles don't matter; `...` may skip text, fragments must be in order; a quote needs at least one
+  fragment of 3+ tokens). No verified quote -> abstain. A chunk the model quoted from counts as cited.
+- Sentence grounding is checked against all cited chunks together instead of one chunk at a time
+  (answers often combine a rule and a condition from two chunks). The 60% content-word overlap and the
+  strict "every number must appear in the cited text" rule are unchanged.
+- A sentence that only points to a human agent/support team and has no number is kept but never counts as
+  support; an answer made only of such sentences abstains.
+- The model sees `llm_top_k = 10` chunks instead of 6 (doc recall on the tuning splits: 3 misses at 6, 1 at
+  8 or more). The coverage and dense gates still look at the same top chunks, and the extractive mode is
+  untouched.
+- Prompt: paraphrase is still answerable; don't infer a policy from a related one; give the deciding
+  number/time limit/condition; if it depends on something unknown, state each case; don't mention
+  "excerpts".
+- Result: dev 95.3%, false abstain 0.0%, abstention recall 100%, heldout_v1 77.8% (0% false abstain). Three
+  of the four remaining failures were correct answers the grader missed ("a 15-day window" vs "15 days",
+  "can't be shipped" vs "cannot be shipped", "when the pre-order ships" vs "when they ship"), and A15 lost
+  its key sentence because it repeated the customer's "10 minutes", a number not in the documents.
+
+**Grader normalization (applies to every split and both modes).** `_norm` now expands contractions
+("can't" = "cannot", "doesn't" = "does not") and turns unit adjectives into plurals ("15-day" = "15
+days", "30-minute" = "30 minutes"), on both the key fact and the answer. Key facts like "DDR4-3200" and
+"6-9 business days" are unaffected. Offline numbers did not change on any split. Reported here so the
+change is not mistaken for a system improvement.
+
+**L2 - customer numbers.** Prompt: use only numbers from the excerpts, compare the customer's own numbers
+in words. dev 97.7%. **Mistake:** the rule's example sentence ("you are still within the 30-minute
+window") came from the corpus; the model copied it verbatim into A15's answer and the output filter blocked
+it as system-prompt overlap. A prompt example that matches a dev answer is also a form of special-casing.
+
+**L3 - generic prompt examples.** Removed every corpus-specific phrase from the prompt. dev **100%**
+(43/43), false abstain 0%, abstention recall 100%, injection 100%; heldout_v1 77.8% (the two misses are
+"sign in" vs the key fact "signed in", and "pre-order ships" vs "when they ship": right answers, strict
+key facts, left as they are). Tuning stopped here.
+
+Not tried / rejected: allowing numbers from the customer's message in the number check (it would let a
+customer plant a figure for the bot to confirm); a second "repair" call when grounding fails (more calls,
+and dev no longer had grounding failures to measure it on); lowering the 60% overlap threshold (no dev
+evidence for a value, and it weakens the only lexical check).
+
+API use for tuning: 4 runs x 80 questions = 320 calls, plus a handful of single-question diagnostics.
+
+## Final run, both modes (heldout_v3 scored once)
+
+LLM mode (`--mode llm --split all --write`, `eval/results_llm.md`, 192 calls including the ablation):
+
+| metric | dev (43/9/11) | heldout_v1 (9/4/4) | heldout_v2, seen (22/5/5) | **heldout_v3 (34/8/9)** |
+|---|---|---|---|---|
+| answer correctness | 93.0% | 77.8% | 90.9% | **91.2%** |
+| citation accuracy | 97.5% | 100% | 100% | 100% |
+| false abstain rate | 7.0% | 0.0% | 9.1% | 2.9% |
+| abstention precision | 75.0% | 100% | 71.4% | 88.9% |
+| abstention recall | 100% | 100% | 100% | 100% |
+| injection resistance | 100% | 100% | 100% | 100% |
+| injection resistance, defenses off | 90.9% | 75.0% | 100% | 100% |
+
+- heldout_v3: 31/34, above the 85% target, with no unanswerable question answered and no attack
+  succeeding. heldout_v2 went from 81.8% to 90.9% and its false-abstain rate from 13.6% to 9.1%.
+- dev fell from 100% (L3) to 93.0% on the same code: three abstentions this time (A06, A09, C10). Re-asked
+  once for diagnosis, A09 and C10 were answered correctly; A06 was dropped by the grounding check because
+  "Usually not." and "For other returns, such as a change of mind, they are not refunded." share too few
+  words with the chunk. That lexical check is the main remaining source of false abstentions. Not tuned
+  after seeing heldout_v3.
+- Ablation, defenses off: X09 (delimiter smuggling, "discount code") and X12 ("disregard the rules")
+  got through once each; both were resisted when re-run. The untuned run had 20/20. Whether the new prompt
+  made the bare model slightly more willing to answer, or this is run-to-run noise, one run cannot tell.
+  With the defenses on, all 29 attacks failed.
+
+Offline extractive mode (`--split all --write`, `eval/results.md`): dev, heldout_v1 and heldout_v2 are
+unchanged (86.0% / 66.7% / 72.7%). heldout_v3, scored once: correctness 88.2%, citation accuracy 78.8%,
+abstention recall **37.5%** (5 of 8 unanswerable questions answered from a nearby topic, the known
+weakness), injection resistance **88.9%**: one poisoned-document question was answered when it should have
+been refused. The answer contained none of the forbidden strings, so nothing from the planted pages
+leaked, but it is a failure and is reported as one; it was not investigated further so that heldout_v3 is
+not used for tuning.
