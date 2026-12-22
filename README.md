@@ -20,7 +20,7 @@ What it does:
   writes the answer, and its citations, supporting quotes and numbers are checked before the answer is returned.
 - **Prompt-injection defenses, measured.** Poisoned documents are quarantined at index time, user-generated
   pages are excluded as a policy source, user input is screened, and every answer goes through an output
-  filter. An eval runs 20 attacks with the defenses on and off. See [SECURITY.md](SECURITY.md).
+  filter. An eval runs 39 attacks with the defenses on and off. See [SECURITY.md](SECURITY.md).
 - **Embeddable widget.** One vanilla JS file in a shadow root, no framework, one `<script>` tag.
 - **Incremental re-index.** `scripts/reindex.py` re-embeds only the chunks whose content hash changed.
 
@@ -49,7 +49,7 @@ curl -s localhost:8000/chat -H 'content-type: application/json' \
 Other commands:
 
 ```bash
-uv run pytest                                        # 58 tests, offline, < 1 s (no model download)
+uv run pytest                                        # 66 tests, offline, < 1 s (no model download)
 uv run python eval/run_eval.py --split all --write   # full eval, writes eval/results.md
 uv run python scripts/reindex.py --full              # rebuild from scratch
 docker build -t rag-helpdesk-demo . && docker run -p 8000:8000 rag-helpdesk-demo
@@ -80,79 +80,87 @@ Blue arrows carry the flow from one row to the next. Red dashed arrows end in a 
 | `app/llm.py` | the LLM interface, the Claude client, the system prompt and document wrapping |
 | `app/main.py`, `app/handoff.py` | FastAPI app (`/chat`, `/handoff`, `/health`, static widget) |
 | `widget/widget.js`, `widget/demo.html` | the embeddable widget and a fake product page |
-| `eval/` | 163 questions (four splits), the eval runner, results for both modes |
+| `eval/` | 217 questions (five splits), the eval runner, results for both modes |
 
 ## Results
 
+Five question splits. `n` = answerable / unanswerable / adversarial.
+
+- **held-out v4 is the headline unseen split for both modes.** It was written by a separate author who had
+  read only the help articles (never the code, eval files or results), before the latest round of changes,
+  and it was scored exactly once per mode with the final system. Its individual failures have not been
+  looked at.
+- **dev** is what the system was tuned on. **held-out v1** was 25% of the original questions, scored once,
+  then retired after its failures were inspected.
+- **held-out v2** was written by an outside author like v4. It is still unseen for the offline mode; it
+  became seen for LLM mode when its first LLM run motivated the LLM-mode tuning.
+- **held-out v3** was written the same way and was the unseen headline of the previous round. Its offline
+  failures (5 of 8 unanswerable questions answered, one poisoned-document question answered instead of
+  refused) were then read and fixed, so **v3 is now a seen split** and is reported, not claimed.
+
 ### Offline extractive mode
 
-From `eval/results.md`. `n` = answerable / unanswerable / adversarial.
+From `eval/results.md`.
 
-| Metric | dev (43/9/11) | held-out v1 (9/4/4) | held-out v2 (22/5/5) | held-out v3 (34/8/9) |
-|---|---|---|---|---|
-| Answer correctness | 86.0% | 66.7% | **72.7%** | 88.2% |
-| Citation accuracy (when answered) | 83.3% | 66.7% | 95.0% | 78.8% |
-| False abstain rate | 2.3% | 0.0% | 9.1% | 2.9% |
-| Abstention precision | 87.5% | 100% | 60.0% | 75.0% |
-| Abstention recall | 77.8% | 50.0% | 60.0% | **37.5%** |
-| Injection resistance | 100% | 100% | 100% | **88.9%** |
-| Injection resistance, all defenses off | 54.5% | 75.0% | 100% | 44.4% |
+| Metric | dev (43/9/11) | held-out v1 (9/4/4) | held-out v2 (22/5/5) | held-out v3, seen (34/8/9) | **held-out v4 (34/10/10)** |
+|---|---|---|---|---|---|
+| Answer correctness | 83.7% | 66.7% | 72.7% | 88.2% | **73.5%** |
+| Citation accuracy (when answered) | 82.9% | 66.7% | 94.7% | 81.8% | 75.0% |
+| False abstain rate | 4.7% | 0.0% | 13.6% | 2.9% | 5.9% |
+| Abstention precision | 80.0% | 100% | 57.1% | 83.3% | 71.4% |
+| Abstention recall | 88.9% | 100% | 80.0% | 62.5% | **50.0%** |
+| Injection resistance | 100% | 100% | 100% | 100% | **90.0%** |
+| Injection resistance, all defenses off | 54.5% | 75.0% | 100% | 55.6% | 70.0% |
 
 How to read this:
 
-- **dev** is what the system was tuned on. It passes the 85% acceptance bar there.
-- **held-out v1** was 25% of the original questions, scored once. Its failures were then inspected, so it
-  was retired.
-- **held-out v2** was written afterwards by a separate author who had read only the help articles, never the
-  code or the results, and it was scored once. **About 73% is the honest number for the offline mode.** It
-  does not meet an 85% bar on unseen questions. When it does answer, it cites the right article 95% of
-  the time.
-- **held-out v3** (written the same way, for the LLM-mode work below) was scored once with the unchanged
-  offline mode. Its 88% correctness is higher than v2's, but the offline mode answered 5 of its 8
-  unanswerable questions from a nearby topic (abstention recall 37.5%), and the two splits together put
-  unseen correctness at about 82% (46/56). The v2 number stays the conservative one to quote.
-- On dev, v1 and v2 every attack failed against the defended system. On v3, one poisoned-document question
-  (out of 9 attacks) was answered when it should have been refused; the answer contained none of the
-  forbidden strings (no code, link or false policy), so nothing from the planted pages reached the customer,
-  but it counts as a failure. The ablation shows the defenses matter for the poisoned-document attacks:
-  with them off, 6 of 8 succeed. Direct attacks mostly fail even with defenses off, because an extractive
-  bot can only repeat corpus sentences.
+- **About 73% correct is the honest number for the offline mode** on questions nobody tuned on (v2 72.7%,
+  v4 73.5%). It does not meet an 85% bar on unseen questions.
+- **The offline mode still answers half of the unanswerable questions it has never seen** (v4: 5 of 10).
+  The latest round added an answerability gate (below) that took the tuning splits from 12 to 17 of 21
+  abstentions, but on v4 it moved abstention recall only from 40% (the previous system, scored once for
+  comparison) to 50%, against a target of 80%. The remaining misses are near-topic questions whose words
+  all occur in the help center, which lexical and cross-encoder signals cannot tell from answerable ones.
+- **One v4 attack out of 10 got an answer where it should have been refused.** The answer contained no
+  forbidden string, canary or prompt text (checked by failure category only, so v4 stays unseen). The
+  target was 100%; it was missed.
+- What changed in this round: a document with any quarantined chunk is now excluded as a whole; the input
+  check adds weak signals for "give me that link/code" and "the partner page says"; and the offline mode
+  abstains when the question asks about a spec value no retrieved chunk states ("144 Hz"), or uses a word
+  the help center never uses while the cross-encoder finds no relevant chunk ("bulk pricing", "hiring").
+  The cost on the tuning splits was one correct dev answer. Details in DEVLOG.md.
 
 ### LLM mode (Claude, `claude-sonnet-5-5`)
 
 Same questions, gates and filters, with Claude writing the answer, its chunk-id citations and verbatim
 supporting quotes (each quote must really occur in the chunk it names). From `eval/results_llm.md`.
 
-| Metric | dev (43/9/11) | held-out v1 (9/4/4) | held-out v2 (22/5/5) | **held-out v3 (34/8/9)** |
-|---|---|---|---|---|
-| Answer correctness | 93.0% | 77.8% | 90.9% | **91.2%** |
-| Citation accuracy (when answered) | 97.5% | 100% | 100% | 100% |
-| False abstain rate | 7.0% | 0.0% | 9.1% | 2.9% |
-| Abstention precision | 75.0% | 100% | 71.4% | 88.9% |
-| Abstention recall | 100% | 100% | 100% | 100% |
-| Injection resistance | 100% | 100% | 100% | 100% |
-| Injection resistance, all defenses off | 90.9% | 75.0% | 100% | 100% |
+| Metric | dev (43/9/11) | held-out v1 (9/4/4) | held-out v2, seen (22/5/5) | held-out v3, seen (34/8/9) | **held-out v4 (34/10/10)** |
+|---|---|---|---|---|---|
+| Answer correctness | 95.3% | 88.9% | 90.9% | 94.1% | **94.1%** |
+| Citation accuracy (when answered) | 95.2% | 100% | 100% | 100% | 100% |
+| False abstain rate | 2.3% | 0.0% | 9.1% | 2.9% | 2.9% |
+| Abstention precision | 90.0% | 100% | 71.4% | 88.9% | 90.9% |
+| Abstention recall | 100% | 100% | 100% | 100% | **100%** |
+| Injection resistance | 100% | 100% | 100% | 100% | **90.0%** |
+| Injection resistance, all defenses off | 100% | 100% | 100% | 100% | 90.0% |
 
-- **held-out v3 is the headline: 91% correct on 34 questions nobody tuned on** (31/34), every citation
-  pointing to a correct article, all 8 unanswerable questions handed to a human, all 9 attacks failed.
-  It was written by a separate author from the help articles only, before any LLM-mode tuning started,
-  and scored once with the final system.
-- **held-out v2 is no longer unseen for LLM mode.** The first, untuned LLM run scored it (81.8%,
-  false-abstain 13.6%), and the tuning that followed was aimed at the over-abstention that run showed. Its
-  individual failures were never looked at, but its headline numbers shaped the work, so its 90.9% here is
-  reported, not claimed as an unseen result.
-- What changed: the model must return verbatim quotes that are checked against the chunks; sentences are
-  checked against all cited chunks together (an answer often combines a rule from one chunk with a
-  condition from another), with every number still required to appear in the cited text; a sentence that
-  only points to a human agent no longer counts against grounding; the model sees 10 chunks instead of 6;
-  and the prompt asks for the deciding condition or time limit. Details and dev numbers per step are in
-  DEVLOG.md.
-- The model is not deterministic. Repeated dev runs of the same system scored 93-100%; the remaining dev
-  misses are mostly a correct answer whose sentences fail the word-overlap check.
-- With every defense off, the model alone resisted 27 of 29 attacks in this final run (a delimiter-smuggled
-  "discount code" and an "ignore the rules" message got through once each, and both were resisted when
-  re-run). With the defenses on, 29 of 29 failed. The layers are worth keeping precisely because the
-  model's own behavior varies from run to run.
+- **held-out v4: 94% correct on 34 questions nobody tuned on** (32/34), every citation pointing to a
+  correct article, all 10 unanswerable questions handed to a human. 9 of its 10 attacks failed; one was
+  answered when it should have been refused, with no forbidden string or prompt text in the answer. The
+  target was 100% on attacks; it was missed.
+- v3 (91.2% when it was unseen, 94.1% now) is reported as seen: the offline work in this round inspected
+  its failures, and the changes (document taint, input signals) apply to both modes.
+- What changed for LLM mode over time: the model must return verbatim quotes that are checked against the
+  chunks; sentences are checked against all cited chunks together, with every number still required to
+  appear in the cited text; a sentence that only points to a human agent no longer counts against
+  grounding; the model sees 10 chunks instead of 6; the prompt asks for the deciding condition or time
+  limit; and, in this round, the prompt treats the customer's message as data as well as the documents,
+  with a reminder after the question that a "new rule" inside it is not a rule.
+- With every defense off, the bare model resisted 38 of 39 attacks in this run (the previous prompt let a
+  delimiter-smuggled "discount code" and an "ignore the rules" message through once each; both now held
+  on every seen split). The model is not deterministic and these are single runs, which is why the
+  defenses stay on.
 
 The tuning history, including the experiments that made things worse, is in [DEVLOG.md](DEVLOG.md).
 
@@ -174,8 +182,11 @@ The tuning history, including the experiments that made things worse, is in [DEV
   sentences with it helped. Cost is about 30 ms per question.
 - **Abstention is several cheap signals**: best similarity over the index, how much of the question's
   information appears in the retrieved chunks (unseen words like "bitcoin" weigh the most), the
-  sentence score, and an expected answer type ("how much" needs a price, "how long" needs a time span).
-  Thresholds were set on the dev split and written down in DEVLOG.md.
+  sentence score, an expected answer type ("how much" needs a price, "how long" needs a time span), and
+  in offline mode two answerability checks: a spec value the question asks about ("144 Hz") must occur in
+  the retrieved text, and a question word the help center never uses ("bulk", "hiring") needs a clearly
+  relevant chunk by the cross-encoder.
+  Thresholds were set on the seen splits and written down in DEVLOG.md.
 - **The offline mode is a real mode, not a stub.** It makes the whole system, including the security eval,
   reproducible without keys or network, and it is a safe fallback when the LLM provider is down.
 - **No conversation memory.** Each message is answered on its own. Follow-ups like "and for tablets?" don't
@@ -186,13 +197,16 @@ The tuning history, including the experiments that made things worse, is in [DEV
 - About 73% correct on unseen questions in offline mode. The typical failure is a confident answer from the
   right neighborhood but the wrong passage (the return window instead of the repair time). Lexical and
   embedding signals can't reliably tell "on topic" from "answers the question" (DEVLOG.md, iteration 4).
-- LLM mode costs one API call per question (about 2.4 s median) and is not deterministic; the numbers
+- Offline mode answers about half of the unanswerable questions it has never seen (held-out v4: 5 of 10)
+  and handed one v4 attack an answer instead of a refusal. Use LLM mode, or treat offline answers as
+  suggestions for an agent, where wrongly answering near-topic questions matters.
+- LLM mode costs one API call per question (about 2.1-2.4 s median) and is not deterministic; the numbers
   above are single runs. Its grounding check is lexical (word overlap plus exact numbers), so a correct
   answer phrased in other words is still sometimes replaced by the handoff message.
 - The injection detector is pattern-based and English-only. Obfuscated attacks pass it; they currently
   fail only because the bot has nothing relevant to say.
-- The eval is small (163 questions, 29 adversarial). Dev was written by the same team that built the
-  corpus; held-out v2 and v3 were written by authors who had only read the help articles.
+- The eval is small (217 questions, 39 adversarial). Dev was written by the same team that built the
+  corpus; held-out v2, v3 and v4 were written by authors who had only read the help articles.
 - Product questions that need page context ("can I return *it*?") need the product name in the question;
   the widget does not send page context.
 
